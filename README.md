@@ -144,6 +144,14 @@ chat:
   `Koordinationskreis`) plus groups without a parent, excluding the visual
   `Großgruppe` — the same set the organigram draws at the top. The group's
   own room(s) are placed in that space.
+- With `group_space_autojoin: true` (the default), the members of each
+  top-level group are invited to its `<group>-space`: someone in `AG Haus`
+  also joins `AG Haus-space`, since being in a room does not make anyone a
+  member of the space holding it. Only the group's own page roles count
+  (coordination, delegates, members) and only people passing the authentik
+  member filter; existing membership events are respected, so a declined or
+  left invite is not sent again. Members of a subgroup are not invited to the
+  parent's space. Set it to `false` to create the spaces without invites.
 - With `room_per_group: true`, every group also gets a room, and subgroup
   rooms are placed in the nearest ancestor space: `UG Mobilität` goes into
   `AG Haus-space`, and a group below `Koordinationskreis` goes into the

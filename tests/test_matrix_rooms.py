@@ -691,13 +691,16 @@ class TestChatStructure:
 
         assert {user for _, user in client.invites} == {"@alice:example.com"}
 
-    def test_autojoin_leaves_group_and_extra_spaces_alone(self, userlist):
+    def test_autojoin_invites_group_space_members_but_not_extra_spaces(self, userlist):
+        groups = self._groups()
+        # AG Haus is a top-level group; only its members belong in its space.
+        groups[1].members = ["uuid-alice"]
         client = FakeClient()
 
         self._run(
             client,
             userlist,
-            groups=self._groups(),
+            groups=groups,
             root_space="Alle",
             root_channels=["Allgemein"],
             root_channels_autojoin=True,
@@ -708,7 +711,71 @@ class TestChatStructure:
         assert {room for room, _ in client.invites} == {
             "!alle:example.com",
             "!allgemein:example.com",
+            "!ag-haus-space:example.com",
         }
+        assert [
+            invite
+            for invite in client.invites
+            if invite[0] == "!ag-haus-space:example.com"
+        ] == [("!ag-haus-space:example.com", "@alice:example.com")]
+
+    def test_group_space_autojoin_invites_all_roles_of_the_group(self, userlist):
+        groups = [
+            Group(name="AG Haus", page_id=1, coordination=["uuid-alice"]),
+            Group(name="UG Mobilität", page_id=2, parent_group="AG Haus"),
+        ]
+        groups[1].members = ["uuid-bob"]
+        client = FakeClient()
+
+        self._run(
+            client,
+            userlist,
+            groups=groups,
+            root_space="Alle",
+            space_per_toplevel_group=True,
+        )
+
+        # The coordinator of AG Haus is invited to its space; the member of
+        # the subgroup is not, because "UG Mobilität" has no space of its own.
+        assert client.invites == [("!ag-haus-space:example.com", "@alice:example.com")]
+
+    def test_group_space_autojoin_can_be_disabled(self, userlist):
+        groups = [Group(name="AG Haus", page_id=1, members=["uuid-alice"])]
+        client = FakeClient()
+
+        self._run(
+            client,
+            userlist,
+            groups=groups,
+            root_space="Alle",
+            space_per_toplevel_group=True,
+            group_space_autojoin=False,
+        )
+
+        assert client.invites == []
+
+    def test_group_space_autojoin_respects_existing_membership(self, userlist):
+        groups = [Group(name="AG Haus", page_id=1, members=["uuid-alice"])]
+        client = FakeClient(
+            rooms={"#ag-haus-space:example.com": "!ag-haus-space:example.com"},
+            spaces={"!ag-haus-space:example.com"},
+            members={
+                "!ag-haus-space:example.com": {
+                    "@bot:example.com": "join",
+                    "@alice:example.com": "leave",
+                }
+            },
+        )
+
+        self._run(
+            client,
+            userlist,
+            groups=groups,
+            root_space="Alle",
+            space_per_toplevel_group=True,
+        )
+
+        assert client.invites == []
 
     def test_root_space_gets_the_permissive_policy(self, userlist):
         client = FakeClient()

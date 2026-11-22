@@ -81,6 +81,13 @@ chat:
   # "<group>-space" containing the group's rooms.
   space_per_toplevel_group: true
 
+  # Also invite each top-level group's members to its "<group>-space", so
+  # someone in "AG Haus" also joins "AG Haus-space". Only people passing the
+  # authentik member filter are invited, and an existing membership event is
+  # respected (a declined or left invite is not repeated). Set to false to
+  # create the spaces without inviting anyone.
+  group_space_autojoin: true
+
   # Create a room for every group (including subgroups) and put subgroup
   # rooms into the nearest ancestor space: "UG Mobilität" -> "AG Haus-space".
   # Parents covered by an extra_spaces entry use that custom space instead.

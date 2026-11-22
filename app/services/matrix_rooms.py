@@ -562,7 +562,7 @@ class MatrixRoomSync:
           the channels),
         - one automatic `<group>-space` per top-level organigram group (unless
           the group is listed in an `extra_spaces` entry), containing the
-          group's rooms,
+          group's rooms and, with `group_space_autojoin`, its members,
         - every `extra_spaces` key as a space, its children as regular rooms,
           attached to the root space,
         - with `room_per_group`, a room for every group, with subgroup rooms
@@ -669,6 +669,23 @@ class MatrixRoomSync:
 
                 order += 1
                 self.link_space_child(root_id, space_id, order=order)
+
+                # Being in the group does not make someone a member of the
+                # group's space: the space only contains the group's rooms.
+                # Invite the group's members to the space itself, so a member
+                # of "AG Haus" also sees "AG Haus-space". Existing membership
+                # events are respected, so nobody is invited twice.
+                if chat.group_space_autojoin:
+                    alias = self.client.room_alias(space.slug)
+                    member_ids = self.matrix_ids(
+                        self.userlist.filter_members(group.all_members)
+                    )
+                    try:
+                        self.invite_members(space_id, alias, member_ids)
+                    except MatrixError:
+                        logger.exception(
+                            "Could not invite members to Matrix space %s", alias
+                        )
 
         # Manually curated spaces and their regular rooms.
         for space_name, child_names in chat.extra_spaces.items():

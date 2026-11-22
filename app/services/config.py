@@ -478,6 +478,13 @@ class ChatConfig(BaseModel):
     # ("AG Haus" -> "AG Haus-space").
     space_per_toplevel_group: bool = False
 
+    # Invite the members of each top-level group (filtered like everywhere
+    # else through the authentik member groups) to that group's automatic
+    # "<group>-space". Matrix only lets the bot *invite* people, and an
+    # existing membership event is respected, so somebody who left or
+    # declined is not invited again.
+    group_space_autojoin: bool = True
+
     # Create a room for every group (including subgroups) and place subgroup
     # rooms in the space of their parent group ("UG Mobilität" under
     # "AG Haus-space"). Parent spaces come from `space_per_toplevel_group`
@@ -500,6 +507,7 @@ class ChatConfig(BaseModel):
             "root-channels": "root_channels",
             "root-channels-autojoin": "root_channels_autojoin",
             "space-per-toplevel-group": "space_per_toplevel_group",
+            "group-space-autojoin": "group_space_autojoin",
             "room-per-group": "room_per_group",
             "extra-spaces": "extra_spaces",
         }
