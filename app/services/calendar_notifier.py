@@ -140,8 +140,8 @@ class Notifier:
         cur = {}
         cur["summary"] = component.get("summary")
         cur["uid"] = str(component.get("uid") or "")
-        cur["description"] = str(component.get("description"))
-        cur["location"] = str(component.get("location"))
+        cur["description"] = str(component.get("description") or "").strip()
+        cur["location"] = str(component.get("location") or "").strip()
         ## month/day/year time? Never ever do that!
         ## It's one of the most confusing date formats ever!
         ## Use year-month-day time instead ... https://xkcd.com/1179/
@@ -314,9 +314,11 @@ class Notifier:
             except Exception:
                 logger.exception("Could not compute the agenda deadline")
             else:
-                text += f"\n---\n\n_Agendapunkte bitte bis {deadline} eintragen!_\n"
+                text += f"\n\n---\n\n_Agendapunkte bitte bis {deadline} eintragen!_\n"
 
-        text += f"\n---\n 💪 : {random.choice(vor_ort_dabei)}"
+        # A blank line before the rule keeps a preceding description from
+        # becoming a Markdown setext heading.
+        text += f"\n\n---\n 💪 : {random.choice(vor_ort_dabei)}"
 
         if "https://" in (
             (event_data.get("description", "") or "")

@@ -5,6 +5,7 @@ import pytz
 from pydantic import ValidationError
 
 from app.services import calendar_notifier
+from app.services.matrix_notify import render_markdown
 
 
 class DummyChannel:
@@ -272,6 +273,56 @@ def test_no_agenda_note_without_deadline(monkeypatch):
     notifier.send_event_notification("wichtigstes", event_data)
 
     assert sent and "Agendapunkte" not in sent[0]
+
+
+class TestEventNotificationDescription:
+    @pytest.mark.parametrize("description", [None, "", " \n "])
+    def test_missing_description_adds_no_text(self, monkeypatch, description):
+        notifier = calendar_notifier.Notifier(None)
+        event_data = notifier.fill_event(
+            DummyComponent(start=datetime(2025, 2, 20, 9, 30), description=description)
+        )
+
+        assert event_data["description"] == ""
+
+        sent = []
+        monkeypatch.setattr(
+            calendar_notifier, "send_message", lambda text, channel: sent.append(text)
+        )
+        notifier.send_event_notification("wichtigstes", event_data)
+
+        assert "None" not in sent[0]
+        assert "<h2>None</h2>" not in render_markdown(sent[0])
+
+    @pytest.mark.parametrize("with_deadline", [False, True])
+    def test_description_is_a_normal_paragraph(self, monkeypatch, with_deadline):
+        notifier = calendar_notifier.Notifier(None)
+        event_data = notifier.fill_event(
+            DummyComponent(
+                start=datetime(2025, 2, 20, 9, 30),
+                description="Bitte bringt etwas mit.",
+            )
+        )
+        route = (
+            calendar_notifier.Route(
+                "wichtigstes",
+                [timedelta(days=7)],
+                agenda_deadline=timedelta(days=5),
+            )
+            if with_deadline
+            else None
+        )
+
+        sent = []
+        monkeypatch.setattr(
+            calendar_notifier, "send_message", lambda text, channel: sent.append(text)
+        )
+        notifier.send_event_notification("wichtigstes", event_data, route)
+
+        html = render_markdown(sent[0])
+        assert "<p>Bitte bringt etwas mit.</p>" in html
+        assert "<h2>Bitte bringt etwas mit.</h2>" not in html
+        assert "<strong>Bitte bringt etwas mit.</strong>" not in html
 
 
 class TestConfigFormat:
