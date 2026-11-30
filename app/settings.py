@@ -9,6 +9,7 @@ from typing import Optional
 import sentry_sdk
 from pydantic import BaseModel, HttpUrl, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sentry_sdk.integrations.logging import LoggingIntegration
 
 # Configure logging to suppress verbose HTTP logs
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -236,16 +237,36 @@ class Settings(BaseSettings):
 
 settings = Settings()
 
-if settings.sentry_dsn:
-    sentry_sdk.init(
-        dsn=settings.sentry_dsn,
-        send_default_pii=True,
-        # Enable sending logs to Sentry
-        enable_logs=settings.sentry_logs,
-        # Set traces_sample_rate to 1.0 to capture 100%
-        # of transactions for tracing.
-        traces_sample_rate=settings.sentry_sample_rate,
-    )
+
+def sentry_init_options() -> dict:
+    """Build the keyword arguments for ``sentry_sdk.init``.
+
+    Kept separate from :func:`init_sentry` so a test can hand the options to
+    the installed SDK without actually initializing it. Sentry rejects
+    unknown options with a ``TypeError``, which at import time used to take
+    down the whole app (see sentry-sdk 3.x's removal of ``send_default_pii``
+    and ``enable_logs``).
+    """
+    return {
+        "dsn": settings.sentry_dsn,
+        # ``send_default_pii`` was removed in sentry-sdk 3.x. Its
+        # ``data_collection`` defaults collect a comparable amount of data,
+        # so there is nothing to pass here anymore.
+        # Set traces_sample_rate to 1.0 to capture 100% of spans.
+        "traces_sample_rate": settings.sentry_sample_rate,
+        # ``enable_logs`` was removed in 3.x too; capturing stdlib log records
+        # as Sentry logs is now opt-in through this integration.
+        "integrations": [LoggingIntegration()] if settings.sentry_logs else [],
+    }
+
+
+def init_sentry() -> None:
+    if not settings.sentry_dsn:
+        return
+    sentry_sdk.init(**sentry_init_options())
+
+
+init_sentry()
 
 logging.basicConfig(
     level=settings.log_level,
