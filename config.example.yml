@@ -16,14 +16,16 @@ organisation:
   # everyone else is skipped, even when a wiki page still names them. Empty
   # falls back to AUTH__MEMBER_GROUP_NAME (default "Mitglieder").
   authentik_group_membership_required: [Mitglieder, Kinder]
-  # Keywords that introduce additional Matrix chat channels on a group page,
-  # e.g. "Chat-Kanäle: Fragen an AG Struktur, Termine". Each name becomes a
+  # Keywords that introduce additional Matrix chat groups on a group page,
+  # e.g. "Chat-Gruppen: Fragen an AG Struktur, Termine". Each name becomes a
   # public room next to the group's own one (#fragen-an-ag-struktur, ...).
+  # "chat-gruppen" is the default; "chat-rooms" and "chat-räume" are accepted
+  # alternatives. Older spellings are still recognised for existing pages.
   # Requires MATRIX__HOMESERVER_URL and MATRIX__ADMIN_TOKEN to be set.
   group_chat_channel_keywords:
-    - chat-kanäle
-    - chat-kanaele
-    - chat-channels
+    - chat-gruppen
+    - chat-rooms
+    - chat-räume
 
   # Keywords marking somebody as being on leave ("Karenz"). Recognised as a
   # section of its own ("**Karenz:** @anna") and inline behind a member's

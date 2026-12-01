@@ -352,8 +352,8 @@ class Group(BaseDBModel):
                 )
                 continue
             elif first_word in bot_config.organisation.group_chat_channel_keywords:
-                # extra chat channels are split by commas, e.g.
-                # "**Chat-Kanäle:** Fragen an AG Struktur, Termine". Entries
+                # extra chat groups are split by commas, e.g.
+                # "**Chat-Gruppen:** Fragen an AG Struktur, Termine". Entries
                 # are often written as links to the existing chat — only the
                 # name survives (see `plain_name`).
                 # Split on the keyword's colon, not on the one in "https://".

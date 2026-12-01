@@ -1002,7 +1002,7 @@ class TestSyncEntryPoint:
 
 
 class TestChatChannelParsing:
-    """`Chat-Kanäle:` on a group page adds extra channels."""
+    """`Chat-Gruppen:` on a group page adds extra channels."""
 
     @pytest.fixture
     def mock_bot_config(self):
@@ -1033,6 +1033,26 @@ class TestChatChannelParsing:
         )
 
         assert group.chat_channels == ["Fragen an AG Struktur"]
+
+    @pytest.mark.parametrize(
+        "keyword",
+        [
+            "Chat-Gruppen",
+            "Chat-Gruppe",
+            "Chatgruppen",
+            "Chat-Rooms",
+            "Chat-Räume",
+            "Chat-Raeume",
+            "Chat-Kanäle",  # legacy spelling still works
+        ],
+    )
+    def test_recognised_keywords(self, mock_bot_config, keyword):
+        group = self.parse(f"{keyword}: Fragen an AG Struktur\n", mock_bot_config)
+
+        assert group.chat_channels == ["Fragen an AG Struktur"]
+        assert mock_bot_config.organisation.group_chat_channel_keywords[0] == (
+            "chat-gruppen"
+        )
 
     def test_markdown_link_keeps_only_the_name(self, mock_bot_config):
         group = self.parse(

@@ -26,11 +26,24 @@ class OrganisationConfig(BaseModel):
     group_shortname_keywords: List[str] = Field(
         default_factory=lambda: ["schlagwörter", "kurznamen", "shortnames"]
     )
-    # Keywords introducing extra Matrix chat channels on a group page, e.g.
-    # "Chat-Kanäle: Fragen an AG Struktur, Termine". Each comma-separated
+    # Keywords introducing extra Matrix chat groups on a group page, e.g.
+    # "Chat-Gruppen: Fragen an AG Struktur, Termine". Each comma-separated
     # name becomes an additional public room next to the group's own one.
+    # "chat-gruppen" is the default; "chat-rooms"/"chat-räume" are accepted
+    # alternatives. The older names stay recognised so existing wiki pages
+    # keep working.
     group_chat_channel_keywords: List[str] = Field(
         default_factory=lambda: [
+            "chat-gruppen",
+            "chat-gruppe",
+            "chatgruppen",
+            "chat-rooms",
+            "chat-room",
+            "chatrooms",
+            "chat-räume",
+            "chat-raeume",
+            "chatraum",
+            # Legacy names (kept for backwards compatibility).
             "chat-kanäle",
             "chat-kanaele",
             "chat-kanal",
