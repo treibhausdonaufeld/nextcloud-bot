@@ -13,6 +13,10 @@ direction that suits it:
   group of every group);
 - :func:`members_payload` groups the groups by member (and includes members
   without any current group).
+
+:func:`rooms_payload` additionally exposes the room directory (`floor_config`)
+with the residents of each Top and the groups responsible for each room, built
+from the same join as the `/rooms` page.
 """
 
 from collections import defaultdict
@@ -23,8 +27,12 @@ from pydantic import BaseModel, Field
 
 from app.models import Group, NCUserList
 from app.models.group_role import ROLE_FIELDS, ROLES
+from app.services.rooms import floor_rows
 
 RoleName = Literal["coordination", "delegate", "member"]
+RoomKind = Literal["community", "private"]
+RoomFilter = Literal["all", "community", "private"]
+ROOM_FILTERS: tuple[str, ...] = ("all", "community", "private")
 
 
 class GroupMembership(BaseModel):
@@ -194,3 +202,96 @@ def members_payload() -> dict[str, Any]:
 
     rows.sort(key=lambda row: (row["displayname"].casefold(), row["username"]))
     return {"generated_at": _snapshot_time(), "members": rows}
+
+
+class Person(BaseModel):
+    """A member, identified the same way as in the group/member views."""
+
+    username: str = Field(description="Nextcloud uid (the Nextcloud username)")
+    authentik_username: str = Field(
+        default="",
+        description="authentik username/handle, when known (falls back to an empty string)",
+    )
+    displayname: str = Field(
+        description="Human readable name, falling back to the username"
+    )
+
+
+class ResponsibleGroup(BaseModel):
+    name: str
+    parent_group: str | None = Field(
+        default=None,
+        description="Name of the parent group, or null for a top-level group",
+    )
+    coordination: list[Person] = Field(
+        description="Current coordinators of the group, as contact persons"
+    )
+
+
+class Room(BaseModel):
+    name: str = Field(description='Room name as configured ("33", "Viertelsaal")')
+    label: str = Field(description='Display label ("Top 33", "Viertelsaal")')
+    floor: int = Field(description="Floor number from `floor_config`")
+    kind: RoomKind = Field(
+        description="`private` for a Top (a flat), `community` for a shared room"
+    )
+    residents: list[Person] = Field(
+        description="Members living in this Top; always empty for community rooms"
+    )
+    groups: list[ResponsibleGroup] = Field(
+        description="Active groups that name this room on their page"
+    )
+
+
+class RoomsResponse(BaseModel):
+    generated_at: str = Field(description="ISO 8601 timestamp of this snapshot (UTC)")
+    rooms: list[Room]
+
+
+def _person(user_list: NCUserList, username: str) -> dict[str, str]:
+    fields = _user_fields(user_list, username)
+    fields.pop("top")
+    return fields
+
+
+def rooms_payload(kind: str = "all") -> dict[str, Any]:
+    """All configured rooms with floor, residents and responsible groups.
+
+    `kind` is one of :data:`ROOM_FILTERS`: `community` keeps the shared rooms
+    only (e.g. for a cleaning schedule), `private` the Tops only.
+    """
+    if kind not in ROOM_FILTERS:
+        raise ValueError(f"unknown room filter {kind!r}")
+
+    user_list = NCUserList()
+    rooms: list[dict[str, Any]] = []
+    floors = floor_rows(
+        include_shared=kind in ("all", "community"),
+        include_private=kind in ("all", "private"),
+    )
+    for floor in floors:
+        for room in floor["rooms"]:
+            rooms.append(
+                {
+                    "name": room["name"],
+                    "label": room["label"],
+                    "floor": floor["floor"],
+                    "kind": "private" if room["is_top"] else "community",
+                    "residents": [
+                        _person(user_list, user.username) for user in room["residents"]
+                    ],
+                    "groups": [
+                        {
+                            "name": group.name,
+                            "parent_group": group.parent_group or None,
+                            "coordination": [
+                                _person(user_list, username)
+                                for username in group.coordination or []
+                            ],
+                        }
+                        for group in room["groups"]
+                    ],
+                }
+            )
+
+    return {"generated_at": _snapshot_time(), "rooms": rooms}

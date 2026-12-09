@@ -9,6 +9,8 @@ import pytest
 from app.controllers import api as api_controller
 from app.models.group import Group
 from app.models.user import NCUser, NCUserList
+from app.services import rooms as rooms_service
+from app.services.config import BotConfig
 
 
 @pytest.fixture
@@ -209,10 +211,15 @@ class TestHandlers:
         spec = json.loads(api_controller.api_openapi.fn(request_with()).body)
 
         assert spec["openapi"] == "3.1.0"
-        assert set(spec["paths"]) == {"/api/v1/groups", "/api/v1/members"}
+        assert set(spec["paths"]) == {
+            "/api/v1/groups",
+            "/api/v1/members",
+            "/api/v1/rooms",
+        }
         assert "securitySchemes" not in spec["components"]
         assert "GroupsResponse" in spec["components"]["schemas"]
         assert "MembersResponse" in spec["components"]["schemas"]
+        assert "RoomsResponse" in spec["components"]["schemas"]
 
     def test_docs_page_gets_the_spec(self):
         template = api_controller.api_docs.fn(request_with())
@@ -220,3 +227,88 @@ class TestHandlers:
         assert template.name == "api_docs.html"
         assert template.context["spec"]["openapi"] == "3.1.0"
         assert template.context["base_url"] == "https://nc-bot.example.com"
+
+
+@pytest.fixture
+def room_directory(active_groups):
+    NCUserList._cached_users["alice"].top = "33"
+    NCUserList._cached_users["dave"].top = "33"
+    NCUserList._cached_users["bob"].top = "34"
+    active_groups[0].rooms = ["Viertelsaal", "Waschküche"]
+    active_groups[1].rooms = ["Top 33"]
+    config = BotConfig(floor_config={-1: "Waschküche", 0: "Viertelsaal", 3: "33, 34"})
+    members = [NCUserList._cached_users[name] for name in ("alice", "bob", "dave")]
+    with (
+        patch.object(rooms_service, "bot_config", config),
+        patch.object(NCUserList, "get_member_users", return_value=members),
+    ):
+        yield
+
+
+@pytest.mark.usefixtures("room_directory")
+class TestRoomsPayload:
+    def test_lists_every_room_with_floor_and_kind(self):
+        rooms = api_controller.rooms_payload()["rooms"]
+
+        assert [(room["label"], room["floor"], room["kind"]) for room in rooms] == [
+            ("Waschküche", -1, "community"),
+            ("Viertelsaal", 0, "community"),
+            ("Top 33", 3, "private"),
+            ("Top 34", 3, "private"),
+        ]
+
+    def test_tops_list_their_residents(self):
+        rooms = {
+            room["label"]: room for room in api_controller.rooms_payload()["rooms"]
+        }
+
+        assert [person["username"] for person in rooms["Top 33"]["residents"]] == [
+            "alice",
+            "dave",
+        ]
+        assert rooms["Top 33"]["residents"][0] == {
+            "username": "alice",
+            "authentik_username": "alice.anders",
+            "displayname": "Alice Anders",
+        }
+        assert rooms["Viertelsaal"]["residents"] == []
+
+    def test_rooms_name_the_responsible_groups_and_their_coordinators(self):
+        rooms = {
+            room["label"]: room for room in api_controller.rooms_payload()["rooms"]
+        }
+
+        (group,) = rooms["Viertelsaal"]["groups"]
+        assert group["name"] == "AG Struktur"
+        assert group["parent_group"] == "Koordinationskreis"
+        assert [person["username"] for person in group["coordination"]] == ["alice"]
+        assert [group["name"] for group in rooms["Top 33"]["groups"]] == ["UG IT"]
+        assert rooms["Top 34"]["groups"] == []
+
+    def test_community_filter_drops_private_rooms(self):
+        rooms = api_controller.rooms_payload("community")["rooms"]
+
+        assert [room["label"] for room in rooms] == ["Waschküche", "Viertelsaal"]
+        assert all(room["residents"] == [] for room in rooms)
+
+    def test_private_filter_keeps_tops_only(self):
+        rooms = api_controller.rooms_payload("private")["rooms"]
+
+        assert [room["label"] for room in rooms] == ["Top 33", "Top 34"]
+
+    def test_unknown_filter_is_rejected(self):
+        with pytest.raises(ValueError):
+            api_controller.rooms_payload("everything")
+
+    def test_endpoint_applies_the_filter(self):
+        response = api_controller.api_rooms.fn(request_with(), kind="Community")
+        payload = json.loads(response.body)
+
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        assert {room["kind"] for room in payload["rooms"]} == {"community"}
+
+    def test_endpoint_rejects_an_unknown_filter(self):
+        response = api_controller.api_rooms.fn(request_with(), kind="garage")
+
+        assert response.status_code == 400
