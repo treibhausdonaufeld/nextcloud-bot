@@ -147,6 +147,45 @@ class TestFloorRows:
         assert shared["residents"] == []
         assert [group.name for group in shared["groups"]] == ["AG Viertel"]
 
+    def test_only_private_rooms(self, config, users, groups):
+        NCUserList._cached_users = {user.username: user for user in users}
+        with (
+            patch.object(rooms_service, "bot_config", config),
+            patch.object(Group, "active_cached", return_value=groups),
+            patch.object(NCUserList, "get_member_users", return_value=users),
+        ):
+            floors = rooms_service.floor_rows(include_shared=False)
+
+        labels = [room["label"] for floor in floors for room in floor["rooms"]]
+        assert labels == ["Top 33", "Top 34"]
+        assert [floor["floor"] for floor in floors] == [3]
+
+    def test_only_shared_rooms(self, config, users, groups):
+        NCUserList._cached_users = {user.username: user for user in users}
+        with (
+            patch.object(rooms_service, "bot_config", config),
+            patch.object(Group, "active_cached", return_value=groups),
+            patch.object(NCUserList, "get_member_users", return_value=users),
+        ):
+            floors = rooms_service.floor_rows(include_private=False)
+
+        labels = [room["label"] for floor in floors for room in floor["rooms"]]
+        assert labels == ["Bewegungsraum", "Viertelsaal"]
+        assert [floor["floor"] for floor in floors] == [-1, 0]
+
+    def test_no_room_type_selected(self, config, users, groups):
+        NCUserList._cached_users = {user.username: user for user in users}
+        with (
+            patch.object(rooms_service, "bot_config", config),
+            patch.object(Group, "active_cached", return_value=groups),
+            patch.object(NCUserList, "get_member_users", return_value=users),
+        ):
+            floors = rooms_service.floor_rows(
+                include_shared=False, include_private=False
+            )
+
+        assert floors == []
+
     def test_empty_configuration_has_no_floors(self):
         with patch.object(rooms_service, "bot_config", BotConfig()):
             assert rooms_service.floor_rows() == []

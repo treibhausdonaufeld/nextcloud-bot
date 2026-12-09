@@ -426,6 +426,18 @@ mark {
   padding-block: 0.45rem;
 }
 
+.toolbar-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.toolbar-check input {
+  margin-bottom: 0;
+}
+
 @media (max-width: 768px) {
   .toolbar-search {
     flex: 1 1 100%;

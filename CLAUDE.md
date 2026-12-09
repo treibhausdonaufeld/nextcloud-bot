@@ -107,11 +107,15 @@ stores them in `Group.rooms` (rebuilt on every parse, like the other lists).
 `/rooms` (`app/controllers/rooms.py` + `app/services/rooms.py`) joins both: per
 floor it lists every configured room, the members whose Top matches and the
 active groups that named it. Tops are private homes, so a Top card only lists
-its residents and never a Groups section. Only rooms in `floor_config` appear;
-a group name is matched case-insensitively and a leading "Top" is ignored.
-Existing rows get
-the new `address`/`top`/`rooms` columns from `_migrate_schema()`, and existing
-groups only fill `rooms` when their page is parsed again (`sync --update-all`).
+its residents and never a Groups section. The page's two checkboxes
+(Gemeinschaftsräume/Privaträume, both checked by default) filter the list down
+to shared rooms or Tops; `floor_rows(include_shared=…, include_private=…)`
+does the filtering, and a floor whose rooms were all filtered out is left out
+entirely (heading included). Only rooms in `floor_config` appear; a group name
+is matched case-insensitively and a leading "Top" is ignored. Existing rows
+get the new `address`/`top`/`rooms` columns from `_migrate_schema()`, and
+existing groups only fill `rooms` when their page is parsed again
+(`sync --update-all`).
 
 ### External API
 

@@ -95,12 +95,15 @@ def groups_by_room() -> dict[str, list[Group]]:
     return index
 
 
-def floor_rows() -> list[dict]:
+def floor_rows(
+    *, include_shared: bool = True, include_private: bool = True
+) -> list[dict]:
     """Floors -> rooms, each with its residents and the groups using it.
 
     Only rooms from `floor_config` are listed: that block is the directory we
     administer, and a room a group names but nobody configured simply has no
-    floor to appear on.
+    floor to appear on. `include_shared` drops the named rooms (Viertelsaal,
+    Waschküche, …), `include_private` drops the Tops; both are on by default.
     """
     if not bot_config.floor_config:
         return []
@@ -122,6 +125,11 @@ def floor_rows() -> list[dict]:
             if not key or key in seen:
                 continue
             seen.add(key)
+            is_top = key.isdigit()
+            if is_top and not include_private:
+                continue
+            if not is_top and not include_shared:
+                continue
             people = sorted(
                 residents.get(key, []),
                 key=lambda user: (
@@ -134,11 +142,14 @@ def floor_rows() -> list[dict]:
                     "name": plain_name(raw) or str(raw),
                     "label": room_label(raw),
                     "anchor": room_anchor(raw),
-                    "is_top": key.isdigit(),
+                    "is_top": is_top,
                     "residents": people,
                     "groups": by_room.get(key, []),
                 }
             )
-        floors.append({"floor": floor, "label": floor_label(floor), "rooms": rooms})
+        # A floor whose rooms were all filtered out is skipped entirely: its
+        # heading would only introduce an empty section.
+        if rooms:
+            floors.append({"floor": floor, "label": floor_label(floor), "rooms": rooms})
 
     return floors

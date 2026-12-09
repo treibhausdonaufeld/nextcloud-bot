@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-06 10:06+0100\n"
+"POT-Creation-Date: 2026-12-09 17:23+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -487,6 +487,15 @@ msgid ""
 "the groups using each room."
 msgstr ""
 
+msgid "Shared rooms"
+msgstr ""
+
+msgid "Private rooms"
+msgstr ""
+
+msgid "No rooms match the filter."
+msgstr ""
+
 msgid ""
 "No rooms configured yet. Add a floor_config block to the bot "
 "configuration."
@@ -502,9 +511,6 @@ msgid "Groups"
 msgstr ""
 
 msgid "No group uses this room."
-msgstr ""
-
-msgid "No rooms on this floor."
 msgstr ""
 
 #, python-format
