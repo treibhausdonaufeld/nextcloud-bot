@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% import "partials/badges.html" as badges %}
+{% block title %}{{ _("Rooms") }}{% endblock %}
+{% block content %}
+  <header class="page-head">
+    <h1>{{ _("Rooms") }}</h1>
+    <p class="meta">{{ _("The rooms of the housing project, with the people living in each Top and the groups using each room.") }}</p>
+  </header>
+
+  {% if not floors %}
+    <p class="empty-state">{{ _("No rooms configured yet. Add a floor_config block to the bot configuration.") }}</p>
+  {% else %}
+    {% for floor in floors %}
+      <section class="floor-section" id="floor-{{ floor.floor }}">
+        <h2>{{ floor.label }}</h2>
+
+        {% if floor.rooms %}
+          <div class="room-grid">
+            {% for room in floor.rooms %}
+              <article class="room-card" id="{{ room.anchor }}">
+                <h3>{{ room.label }}</h3>
+
+                {% if room.is_top %}
+                  <h4>{{ _("Residents") }}</h4>
+                  {% if room.residents %}
+                    <ul class="room-residents">
+                      {% for resident in room.residents %}
+                        <li>
+                          <a
+                            href="#detail"
+                            hx-get="/members/user/{{ resident.username | urlencode }}"
+                            hx-target="#detail"
+                          >{{ resident.displayname or resident.username }}</a>
+                        </li>
+                      {% endfor %}
+                    </ul>
+                  {% else %}
+                    <p class="meta">{{ _("Nobody lives here.") }}</p>
+                  {% endif %}
+                {% endif %}
+
+                {% if not room.is_top %}
+                  {# Tops are somebody's home, so they are not available to groups. #}
+                  <h4>{{ _("Groups") }}</h4>
+                  {% if room.groups %}
+                    <ul class="room-groups">
+                      {% for group in room.groups %}
+                        <li>{{ badges.group_link(group.name) }}</li>
+                      {% endfor %}
+                    </ul>
+                  {% else %}
+                    <p class="meta">{{ _("No group uses this room.") }}</p>
+                  {% endif %}
+                {% endif %}
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="meta">{{ _("No rooms on this floor.") }}</p>
+        {% endif %}
+      </section>
+    {% endfor %}
+
+    {% include "partials/detail_dialog.html" %}
+  {% endif %}
+{% endblock %}

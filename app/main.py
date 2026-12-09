@@ -26,6 +26,7 @@ from app.controllers.mentions import (
 )
 from app.controllers.protocol_view import protocol_media, protocol_view
 from app.controllers.protocols import protocols_page
+from app.controllers.rooms import rooms_page
 from app.controllers.timeline import functions_page, milestones_page
 from app.db import init_db
 from app.settings import available_languages, set_language, settings, setup_locale
@@ -103,6 +104,7 @@ app = Ravyn(
         Gateway(handler=members_page),
         Gateway(handler=member_detail),
         Gateway(handler=role_detail),
+        Gateway(handler=rooms_page),
         Gateway(handler=mentions_page),
         Gateway(handler=mention_user_detail),
     ],

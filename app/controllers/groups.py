@@ -17,6 +17,7 @@ from app.models import (
 )
 from app.models.base import format_date
 from app.models.group_role import ROLE_FIELDS, ROLES
+from app.services.rooms import room_anchor
 from app.settings import user_regex
 
 logger = logging.getLogger(__name__)
@@ -452,6 +453,10 @@ def group_detail(request: Request, node: str = "") -> Template:
             former_members=former_member_rows(group, user_list, roles),
             hue=group_hue(group.name),
             chat_channels=group_channel_links(group) if group.is_active else [],
+            rooms=[
+                {"name": room, "anchor": room_anchor(room)}
+                for room in (getattr(group, "rooms", None) or [])
+            ],
             page_url=page.url if page else None,
             **group_lifetime(group, roles),
         )

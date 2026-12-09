@@ -29,6 +29,9 @@ class Group(BaseDBModel):
     # Extra Matrix chat channels named on the page ("Chat-Kanäle: ..."), in
     # addition to the group's own channel.
     chat_channels: List[str] = edgy.JSONField(default=list)
+    # Rooms the group uses ("**Räume:** Viertelsaal, Viertelküche"), matched
+    # against the bot config's `floor_config` by the room directory.
+    rooms: List[str] = edgy.JSONField(default=list)
     # Members this page marks as being on leave ("Karenz"), and the announced
     # end date per user (unix timestamp, missing = open-ended). The status
     # itself is global — `MemberLeave.sync_groups()` collects it across all
@@ -86,6 +89,19 @@ class Group(BaseDBModel):
     def normalize_short_names(names: List[str] | None) -> List[str]:
         """Lower-cased, deduplicated and alphabetically ordered short names."""
         return sorted({name.strip().lower() for name in names or [] if name.strip()})
+
+    @staticmethod
+    def normalize_room_names(names: List[str] | None) -> List[str]:
+        """Plain, deduplicated room names, keeping the order they were named in."""
+        rooms: List[str] = []
+        seen: Set[str] = set()
+        for raw in names or []:
+            room = plain_name(raw)
+            key = room.casefold()
+            if room and key not in seen:
+                seen.add(key)
+                rooms.append(room)
+        return rooms
 
     def store(self, skip_set_updated_at: bool = False) -> None:
         # Enforced here rather than only at the parsing site so no writer can
@@ -313,6 +329,7 @@ class Group(BaseDBModel):
         self.members = []
         self.short_names = []
         self.chat_channels = []
+        self.rooms = []
         self.on_leave = []
         self.leave_until = {}
         attr = ""
@@ -363,6 +380,16 @@ class Group(BaseDBModel):
                 channels = parts[1].split(",")
                 channels = [name for name in map(plain_name, channels) if name]
                 self.chat_channels = self.chat_channels + channels
+                continue
+            elif first_word in bot_config.organisation.group_room_keywords:
+                # Rooms are split by commas like chat channels, e.g.
+                # "**Räume:** Viertelsaal, Viertelküche". Links are reduced to
+                # their name and the list is deduplicated; the room directory
+                # matches these names against `floor_config`.
+                parts = keyword_value_regex.split(line, maxsplit=1)
+                if len(parts) < 2:
+                    continue
+                self.rooms = self.normalize_room_names(self.rooms + parts[1].split(","))
                 continue
 
             users = re.findall(user_regex, line)

@@ -131,6 +131,11 @@ async def _migrate_schema() -> None:
             "ALTER TABLE groups ADD COLUMN leave_until JSON NOT NULL DEFAULT '{}'"
         )
         logger.info("Migrated groups table: added leave_until column")
+    if "rooms" not in group_columns:
+        await database.execute(
+            "ALTER TABLE groups ADD COLUMN rooms JSON NOT NULL DEFAULT '[]'"
+        )
+        logger.info("Migrated groups table: added rooms column")
     if "start_date" not in group_columns:
         # Groups stored before the lifecycle was tracked keep a NULL start
         # date; the group dialog falls back to the oldest recorded role.
@@ -152,6 +157,16 @@ async def _migrate_schema() -> None:
             "ALTER TABLE users ADD COLUMN authentik_groups JSON NOT NULL DEFAULT '[]'"
         )
         logger.info("Migrated users table: added authentik_groups column")
+    if "address" not in user_columns:
+        await database.execute(
+            "ALTER TABLE users ADD COLUMN address VARCHAR(255) NOT NULL DEFAULT ''"
+        )
+        logger.info("Migrated users table: added address column")
+    if "top" not in user_columns:
+        await database.execute(
+            "ALTER TABLE users ADD COLUMN top VARCHAR(32) NOT NULL DEFAULT ''"
+        )
+        logger.info("Migrated users table: added top column")
 
     # Early protocol_media versions stored attachment bytes as a database
     # blob; media now lives on disk. Drop the old table (attachments are

@@ -15,6 +15,7 @@ from app.i18n import activate, template_context
 from app.models import Group, GroupRole, MemberLeave, NCUserList
 from app.models.base import format_date
 from app.models.group_role import ROLE_FIELDS, ROLES
+from app.services.rooms import floor_for_top, floor_label, room_key, top_sort_key
 from app.settings import _
 
 logger = logging.getLogger(__name__)
@@ -85,8 +86,19 @@ def leave_fields(leave: MemberLeave | None) -> dict:
     }
 
 
+def available_tops() -> list[str]:
+    """Top numbers of the current members, in numeric order."""
+    tops = {
+        user.top for user in NCUserList().get_member_users() if getattr(user, "top", "")
+    }
+    return sorted(tops, key=top_sort_key)
+
+
 def member_rows(
-    role_filter: str = "", group_filter: str = "", query: str = ""
+    role_filter: str = "",
+    group_filter: str = "",
+    top_filter: str = "",
+    query: str = "",
 ) -> list[dict]:
     """One row per member: their current roles and how much history they have.
 
@@ -137,6 +149,10 @@ def member_rows(
         if group_filter and not any(r["group"] == group_filter for r in roles):
             continue
 
+        top = (getattr(user, "top", "") if user else "") or ""
+        if top_filter and room_key(top) != room_key(top_filter):
+            continue
+
         displayname = (user.displayname if user else "") or username
         if query and query.lower() not in displayname.lower():
             continue
@@ -148,6 +164,8 @@ def member_rows(
                 "active": username in members,
                 "roles": roles,
                 "past_count": past_counts.get(username, 0),
+                "top": top,
+                "top_display": f"Top {top}" if top else "",
             }
             | leave_fields(leaves.get(username))
         )
@@ -260,6 +278,7 @@ def members_page(
     request: Request,
     role: str = "",
     group: str = "",
+    top: str = "",
     q: str = "",
 ) -> Template:
     # Role labels are translated while collecting the rows, so the request
@@ -270,9 +289,12 @@ def members_page(
     if role not in ROLES:
         role = ""
 
-    rows = member_rows(role_filter=role, group_filter=group, query=q.strip())
+    rows = member_rows(
+        role_filter=role, group_filter=group, top_filter=top, query=q.strip()
+    )
     # The filter works on current roles, so only existing groups are offered.
     group_names = sorted({g.name for g in Group.active_cached()})
+    tops = available_tops()
 
     return Template(
         name="members.html",
@@ -281,8 +303,10 @@ def members_page(
             members=rows,
             group_names=group_names,
             role_options=role_options(),
+            tops=tops,
             selected_role=role,
             selected_group=group,
+            selected_top=top,
             query=q.strip(),
         ),
     )
@@ -295,6 +319,8 @@ def member_detail(request: Request, username: str) -> Template:
     user = user_list.get_user_by_uid(username)
     current, past = member_history(username)
     current_leave, past_leaves = member_leaves(username)
+    top = (getattr(user, "top", "") if user else "") or ""
+    floor = floor_for_top(top)
 
     return Template(
         name="partials/member_detail.html",
@@ -302,6 +328,8 @@ def member_detail(request: Request, username: str) -> Template:
             request,
             username=username,
             displayname=(user.displayname if user else "") or username,
+            top=top,
+            floor=floor_label(floor) if floor is not None else "",
             current_roles=current,
             past_roles=past,
             current_leave=current_leave,

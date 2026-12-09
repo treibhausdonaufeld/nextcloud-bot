@@ -547,3 +547,72 @@ mention://user/charlie
                     mock_group.update_from_page()
 
                     assert "charlie" in mock_group.members
+
+
+class TestGroupRoomParsing:
+    """Rooms a group names on its page ("**Räume:** ...")."""
+
+    def parse(self, group, page, config, content):
+        page.content = content
+        with (
+            patch("app.models.group.bot_config", config),
+            patch.object(CollectivePage, "get_from_page_id", return_value=page),
+            patch.object(Group, "store"),
+        ):
+            group.update_from_page()
+        return group.rooms
+
+    def test_parses_comma_separated_rooms(self, mock_group, mock_page, mock_bot_config):
+        rooms = self.parse(
+            mock_group,
+            mock_page,
+            mock_bot_config,
+            "# AG Test Group\n\n**Räume:** Viertelsaal, Viertelküche\n",
+        )
+
+        assert rooms == ["Viertelsaal", "Viertelküche"]
+
+    def test_accepts_the_singular_keyword(self, mock_group, mock_page, mock_bot_config):
+        rooms = self.parse(
+            mock_group,
+            mock_page,
+            mock_bot_config,
+            "# AG Test Group\n\nRaum: Bewegungsraum\n",
+        )
+
+        assert rooms == ["Bewegungsraum"]
+
+    def test_reduces_links_to_their_name(self, mock_group, mock_page, mock_bot_config):
+        rooms = self.parse(
+            mock_group,
+            mock_page,
+            mock_bot_config,
+            "# AG Test Group\n\n**Räume:** [Viertelsaal](https://wiki/Raeume)\n",
+        )
+
+        assert rooms == ["Viertelsaal"]
+
+    def test_removed_rooms_disappear_on_reparse(
+        self, mock_group, mock_page, mock_bot_config
+    ):
+        self.parse(
+            mock_group,
+            mock_page,
+            mock_bot_config,
+            "# AG Test Group\n\n**Räume:** Viertelsaal, Werkstatt\n",
+        )
+        rooms = self.parse(
+            mock_group,
+            mock_page,
+            mock_bot_config,
+            "# AG Test Group\n\n**Räume:** Viertelsaal\n",
+        )
+
+        assert rooms == ["Viertelsaal"]
+
+    def test_a_page_without_the_section_has_no_rooms(
+        self, mock_group, mock_page, mock_bot_config
+    ):
+        rooms = self.parse(mock_group, mock_page, mock_bot_config, "# AG Test Group\n")
+
+        assert rooms == []

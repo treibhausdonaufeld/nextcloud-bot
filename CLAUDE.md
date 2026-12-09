@@ -89,6 +89,30 @@ Who counts as a member comes from authentik: `update_from_authentik()` stores ea
 
 Being on leave is a property of the _person_, not of a single group: whoever is marked anywhere counts as unavailable everywhere. The marker is written on a group page, either as a section of its own (`**Karenz:** @anna`, which does _not_ make anyone a member of that group) or inline behind a name in one of the role sections (`- @anna (Karenz bis 30.06.2026)`); both are keyword-driven via `organisation.leave_person_keywords` / `leave_until_keywords`, dates read as `DD.MM.YYYY` or `YYYY-MM-DD`. `Group.update_from_page()` parses it into `Group.on_leave` / `Group.leave_until` — what _this page_ says — and `MemberLeave.sync_groups()` (`app/models/member_leave.py`) turns that into the global status plus its history, mirroring `GroupRole`: `start_date` (dated by the page's Nextcloud timestamp), `until_date` (the announced end) and `end_date` (when it actually ended). A leave ends either because the announced date passed or because the marker disappeared from the wiki, whichever comes first — so a leave nobody bothers to remove still expires on its own, and the expiry is evaluated on read (`is_current()`) as well as during the sync. Like `retire_stale_groups()` the sweep walks _every_ stored group rather than the changed page (`sync_member_leaves()` in `collectives_parser.py`, called right after it in `process_pages`), because dropping the marker from the one page that carried it ends the leave no matter which page was edited; it is idempotent, so a full re-parse neither duplicates a running leave nor restarts an expired one. `/members` shows a `Karenz` badge with the end date and dims the member's role badges in every group, the member dialog reports the periods with their dates, and `role_holders()` marks current holders the same way. `MemberLeave.group_name` keeps the page the marker stands on — surfaced as `leave_group` by `leave_fields()` and as `group` by `member_leaves()` — and the member and group dialogs name it ("Recorded in"), since a member's badge in one group is usually there because of a marker on another group's page.
 
+### Room directory & Tops
+
+The `users` table stores the Nextcloud profile `address` and the **Top** parsed
+from it (`extract_top` in `app/models/user.py`: the part after the first `/`,
+so "Simone-Veil-Gasse 7/33, 1210 Wien" becomes "33"). The address is filled by
+`update_from_nextcloud()`; `/members` shows a Top column, a Top filter and the
+member dialog shows the Top and its configured floor. Both external API views
+carry `top`.
+
+The physical room directory is configured statically in the bot-config YAML as
+`floor_config`: a floor number -> comma-separated rooms (or a YAML list).
+Numeric rooms are Tops, everything else is a shared room ("Viertelsaal").
+Groups name the rooms they use in a "**Räume:** Viertelsaal, Viertelküche"
+section (keywords in `organisation.group_room_keywords`); `Group.update_from_page`
+stores them in `Group.rooms` (rebuilt on every parse, like the other lists).
+`/rooms` (`app/controllers/rooms.py` + `app/services/rooms.py`) joins both: per
+floor it lists every configured room, the members whose Top matches and the
+active groups that named it. Tops are private homes, so a Top card only lists
+its residents and never a Groups section. Only rooms in `floor_config` appear;
+a group name is matched case-insensitively and a leading "Top" is ignored.
+Existing rows get
+the new `address`/`top`/`rooms` columns from `_migrate_schema()`, and existing
+groups only fill `rooms` when their page is parsed again (`sync --update-all`).
+
 ### External API
 
 `app/controllers/api.py` serves a read-only OpenAPI 3.1 API for other tools and

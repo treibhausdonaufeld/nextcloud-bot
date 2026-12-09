@@ -4,6 +4,13 @@
      onclick="event.preventDefault(); var d = this.closest('dialog'); if (d) d.close();">✕</a>
   <h3>{{ displayname }}</h3>
 
+  {% if top %}
+    <p class="meta member-address">
+      <span>{{ _("Top %(top)s") | format(top=top) }}</span>
+      {% if floor %}<span>· {{ floor }}</span>{% endif %}
+    </p>
+  {% endif %}
+
   {% if current_leave %}
     <p class="leave-notice">
       <span class="member-on-leave">{{ _("Karenz") }}</span>

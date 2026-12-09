@@ -8,14 +8,14 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-17 08:12+0100\n"
+"POT-Creation-Date: 2026-12-06 10:06+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
 #, python-format
 msgid "%(name)s external API"
@@ -160,6 +160,10 @@ msgstr ""
 msgid "Please manually a post in the channel #{protocols}"
 msgstr ""
 
+#, python-format
+msgid "Floor %(floor)s"
+msgstr ""
+
 msgid "API documentation"
 msgstr ""
 
@@ -198,6 +202,9 @@ msgstr ""
 msgid "Members"
 msgstr ""
 
+msgid "Rooms"
+msgstr ""
+
 msgid "Organigram"
 msgstr ""
 
@@ -219,6 +226,9 @@ msgstr ""
 msgid "With Subgroups"
 msgstr ""
 
+msgid "Graph Height"
+msgstr ""
+
 msgid "Click a group to see its members and their roles."
 msgstr ""
 
@@ -229,9 +239,6 @@ msgid "Limit to User"
 msgstr ""
 
 msgid "Solver"
-msgstr ""
-
-msgid "Graph Height"
 msgstr ""
 
 msgid "Search decisions…"
@@ -318,6 +325,16 @@ msgid "All roles"
 msgstr ""
 
 msgid "Group"
+msgstr ""
+
+msgid "Top"
+msgstr ""
+
+msgid "All tops"
+msgstr ""
+
+#, python-format
+msgid "Top %(top)s"
 msgstr ""
 
 msgid "No members found."
@@ -463,6 +480,31 @@ msgid "decisions"
 msgstr ""
 
 msgid "Untitled"
+msgstr ""
+
+msgid ""
+"The rooms of the housing project, with the people living in each Top and "
+"the groups using each room."
+msgstr ""
+
+msgid ""
+"No rooms configured yet. Add a floor_config block to the bot "
+"configuration."
+msgstr ""
+
+msgid "Residents"
+msgstr ""
+
+msgid "Nobody lives here."
+msgstr ""
+
+msgid "Groups"
+msgstr ""
+
+msgid "No group uses this room."
+msgstr ""
+
+msgid "No rooms on this floor."
 msgstr ""
 
 #, python-format

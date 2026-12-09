@@ -200,6 +200,27 @@ class TestMemberRows:
         assert rows[0]["active"] is True
 
 
+class TestTopInTheOverview:
+    def test_rows_carry_the_members_top(self, users):
+        users["alice"].top = "33"
+
+        rows = {row["username"]: row for row in members_controller.member_rows()}
+
+        assert rows["alice"]["top"] == "33"
+        assert rows["alice"]["top_display"] == "Top 33"
+        # a member without an address has no Top to show
+        assert rows["bob"]["top"] == ""
+        assert rows["bob"]["top_display"] == ""
+
+    def test_top_filter_keeps_only_residents_of_that_top(self, users):
+        users["alice"].top = "33"
+        users["bob"].top = "7"
+
+        rows = members_controller.member_rows(top_filter="33")
+
+        assert [row["username"] for row in rows] == ["alice"]
+
+
 class TestLeaveInTheOverview:
     def test_marks_the_member_as_on_leave(self):
         rows = {row["username"]: row for row in members_controller.member_rows()}

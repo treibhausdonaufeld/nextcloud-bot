@@ -84,6 +84,15 @@
     </ul>
   {% endif %}
 
+  {% if rooms %}
+    <h4>{{ _("Rooms") }}</h4>
+    <p class="group-rooms">
+      {% for room in rooms %}
+        <a href="/rooms#{{ room.anchor }}">{{ room.name }}</a>{% if not loop.last %}, {% endif %}
+      {% endfor %}
+    </p>
+  {% endif %}
+
   {% if chat_channels %}
     <h4>{{ _("Chat Channels") }}</h4>
     <p>

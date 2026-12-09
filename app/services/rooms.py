@@ -1,0 +1,144 @@
+"""The physical room directory of the housing project.
+
+`BotConfig.floor_config` maps a floor number to the rooms on it. Numeric
+entries are Top numbers (the part after the "/" in a member's Nextcloud
+address, e.g. "Simone-Veil-Gasse 7/33" -> "33"), everything else is a shared
+room such as "Viertelsaal".
+
+Group pages name the rooms they use in a "**Räume:**" section; parsing stores
+them on `Group.rooms`. This module joins both sides: floors -> rooms, with the
+members living in each Top and the groups using each room. It deliberately
+does not touch the database itself, so the page and any future API share the
+same view.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+
+from app.models.group import Group
+from app.models.user import NCUser, NCUserList
+from app.services.config import bot_config
+from app.services.matrix_rooms import channel_slug
+from app.settings import _
+from app.textnorm import plain_name
+
+TOP_PREFIX = "top "
+
+
+def room_key(name: str) -> str:
+    """Comparison key for a room name.
+
+    Case-insensitive and whitespace-normalised, and a leading "Top" is
+    dropped so a page writing "Top 33" matches the configured room "33".
+    """
+    key = plain_name(name or "").strip().casefold()
+    if key.startswith(TOP_PREFIX):
+        key = key[len(TOP_PREFIX) :].strip()
+    return key
+
+
+def is_top_room(name: str) -> bool:
+    """Whether a configured room names a Top (a numeric room)."""
+    return room_key(name).isdigit()
+
+
+def room_label(name: str) -> str:
+    """Display label: "Top 33" for a Top, the name itself for shared rooms."""
+    key = room_key(name)
+    if key.isdigit():
+        return f"Top {key}"
+    return plain_name(name or "") or str(name or "")
+
+
+def room_anchor(name: str) -> str:
+    """Stable HTML anchor for a room ("Viertelsaal" -> "room-viertelsaal").
+
+    Built from the comparison key, so a group page writing "Top 33" and a
+    config entry "33" link to the same anchor.
+    """
+    slug = channel_slug(room_key(name)) or channel_slug(str(name))
+    return f"room-{slug}" if slug else "room"
+
+
+def floor_label(floor: int) -> str:
+    return _("Floor %(floor)s") % {"floor": floor}
+
+
+def top_sort_key(top: str) -> tuple[int, int, str]:
+    """Numeric Tops in numeric order, non-numeric ones after them."""
+    key = room_key(top)
+    return (0, int(key), key) if key.isdigit() else (1, 0, key)
+
+
+def floor_for_top(top: str) -> int | None:
+    """The configured floor a Top belongs to, or None."""
+    key = room_key(top)
+    if not key:
+        return None
+    for floor, rooms in (bot_config.floor_config or {}).items():
+        if any(room_key(room) == key for room in rooms):
+            return floor
+    return None
+
+
+def groups_by_room() -> dict[str, list[Group]]:
+    """Active groups indexed by the room key they named on their page."""
+    index: dict[str, list[Group]] = defaultdict(list)
+    for group in sorted(Group.active_cached()):
+        seen: set[str] = set()
+        for raw in getattr(group, "rooms", None) or []:
+            key = room_key(raw)
+            if key and key not in seen:
+                seen.add(key)
+                index[key].append(group)
+    return index
+
+
+def floor_rows() -> list[dict]:
+    """Floors -> rooms, each with its residents and the groups using it.
+
+    Only rooms from `floor_config` are listed: that block is the directory we
+    administer, and a room a group names but nobody configured simply has no
+    floor to appear on.
+    """
+    if not bot_config.floor_config:
+        return []
+
+    residents: dict[str, list[NCUser]] = defaultdict(list)
+    for user in NCUserList().get_member_users():
+        key = room_key(user.top)
+        if key:
+            residents[key].append(user)
+
+    by_room = groups_by_room()
+    floors: list[dict] = []
+
+    for floor, configured_rooms in sorted((bot_config.floor_config or {}).items()):
+        rooms: list[dict] = []
+        seen: set[str] = set()
+        for raw in configured_rooms:
+            key = room_key(raw)
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            people = sorted(
+                residents.get(key, []),
+                key=lambda user: (
+                    (user.displayname or user.username).casefold(),
+                    user.username,
+                ),
+            )
+            rooms.append(
+                {
+                    "name": plain_name(raw) or str(raw),
+                    "label": room_label(raw),
+                    "anchor": room_anchor(raw),
+                    "is_top": key.isdigit(),
+                    "residents": people,
+                    "groups": by_room.get(key, []),
+                }
+            )
+        floors.append({"floor": floor, "label": floor_label(floor), "rooms": rooms})
+
+    return floors

@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{% block title %}{{ settings.name }}{% endblock %}</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E✅%3C/text%3E%3C/svg%3E"
+    />
     <link rel="stylesheet" href="/static/pico.min.css" />
     <link rel="stylesheet" href="/static/app.css" />
     <script src="/static/htmx.min.js"></script>
@@ -29,6 +33,7 @@
               <li><a href="/logbook" {% if current_path.startswith('/logbook') or current_path == '/' %}aria-current="page"{% endif %}><span class="icon">✅</span> {{ _("Logbook") }}</a></li>
               <li><a href="/protocols" {% if current_path.startswith('/protocols') %}aria-current="page"{% endif %}><span class="icon">📝</span> {{ _("Protocols") }}</a></li>
               <li><a href="/members" {% if current_path.startswith('/members') %}aria-current="page"{% endif %}><span class="icon">👥</span> {{ _("Members") }}</a></li>
+              <li><a href="/rooms" {% if current_path.startswith('/rooms') %}aria-current="page"{% endif %}><span class="icon">🏠</span> {{ _("Rooms") }}</a></li>
               <li><a href="/groups" {% if current_path.startswith('/groups') %}aria-current="page"{% endif %}><span class="icon">⭕</span> {{ _("Organigram") }}</a></li>
               <li><a href="/functions" {% if current_path.startswith('/functions') %}aria-current="page"{% endif %}><span class="icon">⌛</span> {{ _("Functions") }}</a></li>
               <li><a href="/milestones" {% if current_path.startswith('/milestones') %}aria-current="page"{% endif %}><span class="icon">🚩</span> {{ _("Milestones") }}</a></li>
@@ -50,7 +55,7 @@
         <main class="container-fluid">{% block content %}{% endblock %}</main>
       </div>
     </div>
-    {% set others_active = current_path.startswith('/functions') or current_path.startswith('/milestones') or current_path.startswith('/mentions') or current_path.startswith('/api') %}
+    {% set others_active = current_path.startswith('/functions') or current_path.startswith('/milestones') or current_path.startswith('/mentions') or current_path.startswith('/api') or current_path.startswith('/rooms') %}
     <nav class="bottom-nav" id="bottom-nav" aria-label="{{ _('Bottom navigation') }}">
       <a href="/logbook" class="bottom-nav-item" {% if current_path.startswith('/logbook') %}aria-current="page"{% endif %}>
         <span class="icon" aria-hidden="true">✅</span>
@@ -80,6 +85,7 @@
       </button>
       <div class="bottom-nav-menu" id="bottom-nav-menu" hidden>
         <ul>
+          <li><a href="/rooms" {% if current_path.startswith('/rooms') %}aria-current="page"{% endif %}><span class="icon" aria-hidden="true">🏠</span> {{ _("Rooms") }}</a></li>
           <li><a href="/functions" {% if current_path.startswith('/functions') %}aria-current="page"{% endif %}><span class="icon" aria-hidden="true">⌛</span> {{ _("Functions") }}</a></li>
           <li><a href="/milestones" {% if current_path.startswith('/milestones') %}aria-current="page"{% endif %}><span class="icon" aria-hidden="true">🚩</span> {{ _("Milestones") }}</a></li>
           <li><a href="/mentions" {% if current_path.startswith('/mentions') %}aria-current="page"{% endif %}><span class="icon" aria-hidden="true">📣</span> {{ _("Mentions") }}</a></li>

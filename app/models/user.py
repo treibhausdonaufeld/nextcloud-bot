@@ -1,4 +1,5 @@
 import logging
+import re
 from typing import ClassVar, Dict, Iterable, List, Set
 
 import edgy
@@ -11,6 +12,27 @@ from app.settings import settings
 
 logger = logging.getLogger(__name__)
 
+# "Simone-Veil-Gasse 7/33, 1210 Wien" -> "33". The Top is what follows the
+# first "/" in the address line; the postal code/city after the comma is not
+# part of it.
+_TOP_RE = re.compile(r"/([^,]+)")
+
+
+def extract_top(address: str) -> str:
+    """Return the Top number from a Nextcloud address, or "".
+
+    Accepts the full address as stored in Nextcloud ("Simone-Veil-Gasse
+    7/33, 1210 Wien") as well as a bare "Street 7/33". A leading "Top" is
+    dropped so a hand-written "7/Top 33" matches the configured rooms.
+    """
+    match = _TOP_RE.search(address or "")
+    if not match:
+        return ""
+    top = match.group(1).strip()
+    if top.lower().startswith("top "):
+        top = top[4:].strip()
+    return top
+
 
 class OCSUser(BaseModel):
     """User payload as returned by the Nextcloud OCS users API."""
@@ -19,6 +41,7 @@ class OCSUser(BaseModel):
 
     id: str = ""
     email: str = ""
+    address: str = ""
 
     displayname: str | None = Field(None, alias="displayname")
 
@@ -48,6 +71,11 @@ class NCUser(BaseDBModel):
     username: str = edgy.CharField(max_length=255, unique=True)
     email: str = edgy.CharField(max_length=255, default="")
     displayname: str = edgy.CharField(max_length=255, default="")
+    # Address line from Nextcloud ("Simone-Veil-Gasse 7/33, 1210 Wien") and
+    # the Top extracted from it ("33"). The Top places a member on a floor and
+    # in the room directory; the address itself is kept for reference.
+    address: str = edgy.CharField(max_length=255, default="")
+    top: str = edgy.CharField(max_length=32, default="")
     enabled: bool = edgy.BooleanField(default=True)
     groups: List[str] = edgy.JSONField(default=list)
     language: str | None = edgy.CharField(max_length=16, null=True)
@@ -81,9 +109,16 @@ class NCUser(BaseDBModel):
         """Rocket.Chat handle: the authentik username when known."""
         return self.authentik_username or self.username
 
+    @property
+    def top_display(self) -> str:
+        """Human readable Top ("Top 33"), or an empty string."""
+        return f"Top {self.top}" if self.top else ""
+
     def apply_ocs(self, ocs: OCSUser) -> None:
         self.email = ocs.email or ""
         self.displayname = ocs.displayname or ""
+        self.address = ocs.address or ""
+        self.top = extract_top(self.address)
         self.enabled = ocs.enabled
         self.groups = ocs.groups
         self.language = ocs.language

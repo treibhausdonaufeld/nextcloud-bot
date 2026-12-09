@@ -156,6 +156,25 @@ class TestMembersPayload:
 
         assert members["carol"]["groups"] == []
 
+    def test_members_carry_their_top(self):
+        NCUserList._cached_users["alice"].top = "33"
+
+        members = {
+            member["username"]: member
+            for member in api_controller.members_payload()["members"]
+        }
+
+        assert members["alice"]["top"] == "33"
+        assert members["bob"]["top"] == ""
+
+    def test_group_members_carry_their_top(self):
+        NCUserList._cached_users["alice"].top = "33"
+
+        group = api_controller.groups_payload()["groups"][0]
+        by_user = {member["username"]: member for member in group["members"]}
+
+        assert by_user["alice"]["top"] == "33"
+
     def test_both_views_describe_the_same_membership(self):
         by_group = {
             (group["name"], member["username"])

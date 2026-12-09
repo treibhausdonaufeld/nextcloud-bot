@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  \n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-08-10 08:00+0000\n"
+"POT-Creation-Date: 2026-12-06 10:06+0100\n"
 "PO-Revision-Date: 2024-09-15 00:21+0200\n"
 "Last-Translator: \n"
 "Language: de\n"
@@ -12,7 +12,51 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
+
+#, python-format
+msgid "%(name)s external API"
+msgstr "Externe API von %(name)s"
+
+msgid ""
+"Read-only access to the current group and member assignments. Access is "
+"controlled by the deployment's single sign-on; historical data (past "
+"roles and leaves) is not exposed."
+msgstr ""
+"Schreibgeschützter Zugriff auf die aktuellen Gruppen- und "
+"Mitgliedszuordnungen. Der Zugriff wird durch das Single Sign-on der "
+"Installation geregelt; historische Daten (frühere Rollen und Karenzen) "
+"werden nicht bereitgestellt."
+
+msgid "Available to anyone who can access this deployment."
+msgstr "Für alle zugänglich, die auf diese Installation zugreifen können."
+
+msgid "List all groups with their current members"
+msgstr "Alle Gruppen mit ihren aktuellen Mitgliedern auflisten"
+
+msgid ""
+"Every active group with its parent group and the members that currently "
+"hold a role in it. Retired groups are not included."
+msgstr ""
+"Jede aktive Gruppe mit ihrer übergeordneten Gruppe und den Mitgliedern, "
+"die derzeit eine Rolle darin haben. Aufgelöste Gruppen sind nicht "
+"enthalten."
+
+msgid "Current groups and their members"
+msgstr "Aktuelle Gruppen und ihre Mitglieder"
+
+msgid "List all members with their current groups"
+msgstr "Alle Mitglieder mit ihren aktuellen Gruppen auflisten"
+
+msgid ""
+"Every current member with the groups and roles they hold right now. "
+"Members without a current group are included with an empty list."
+msgstr ""
+"Jedes aktuelle Mitglied mit den Gruppen und Rollen, die es derzeit hat. "
+"Mitglieder ohne aktuelle Gruppe werden mit einer leeren Liste ausgegeben."
+
+msgid "Current members and their groups"
+msgstr "Aktuelle Mitglieder und ihre Gruppen"
 
 msgid "No Title"
 msgstr "Kein Titel"
@@ -37,8 +81,8 @@ msgid ""
 "No function data found. Please create and populate the '%s' page in "
 "Nextcloud Collectives."
 msgstr ""
-"Keine Funktionsdaten gefunden. Bitte erstelle und befülle die Seite '%s' in "
-"Nextcloud Collectives."
+"Keine Funktionsdaten gefunden. Bitte erstelle und befülle die Seite '%s' "
+"in Nextcloud Collectives."
 
 msgid "Milestones"
 msgstr "Meilensteine"
@@ -48,8 +92,8 @@ msgid ""
 "No milestone data found. Please create and populate the '%s' page in "
 "Nextcloud Collectives."
 msgstr ""
-"Keine Meilensteindaten gefunden. Bitte erstelle und befülle die Seite '%s' "
-"in Nextcloud Collectives."
+"Keine Meilensteindaten gefunden. Bitte erstelle und befülle die Seite "
+"'%s' in Nextcloud Collectives."
 
 msgid "Agenda:"
 msgstr ""
@@ -80,8 +124,8 @@ msgstr "Das Protokoll enthält einen Abschnitt '{template}'. Bitte entfernen!"
 msgid ""
 "Hello {displayname},\n"
 "\n"
-"The protocol [{protocol}]({url}) looks generally fine, but there are some "
-"issues:\n"
+"The protocol [{protocol}]({url}) looks generally fine, but there are some"
+" issues:\n"
 "\n"
 "- {issues}\n"
 "\n"
@@ -90,13 +134,13 @@ msgid ""
 msgstr ""
 "Hallo {displayname},\n"
 "\n"
-"Das Protokoll [{protocol}]({url}) wirkt im Großen und Ganzen in Ordnung, es "
-"gibt jedoch ein paar Punkte zu korrigieren:\n"
+"Das Protokoll [{protocol}]({url}) wirkt im Großen und Ganzen in Ordnung, "
+"es gibt jedoch ein paar Punkte zu korrigieren:\n"
 "\n"
 "- {issues}\n"
 "\n"
-"Bitte behebe diese bei der nächsten Bearbeitung des Protokolls (kein Stress,"
-" nimm dir Zeit!). Danke!"
+"Bitte behebe diese bei der nächsten Bearbeitung des Protokolls (kein "
+"Stress, nimm dir Zeit!). Danke!"
 
 #, python-brace-format
 msgid ""
@@ -108,8 +152,8 @@ msgid ""
 msgstr ""
 "Hallo {displayname},\n"
 "\n"
-"Das Protokoll [{protocol}]({url}) sieht großartig aus! Vielen Dank für die "
-"sorgfältige Arbeit.\n"
+"Das Protokoll [{protocol}]({url}) sieht großartig aus! Vielen Dank für "
+"die sorgfältige Arbeit.\n"
 "\n"
 
 msgid "Date: "
@@ -140,6 +184,39 @@ msgstr "Gültig bis"
 msgid "Please manually a post in the channel #{protocols}"
 msgstr "Bitte erstelle manuell einen Beitrag im Kanal #{protocols}"
 
+#, python-format
+msgid "Floor %(floor)s"
+msgstr "Etage %(floor)s"
+
+msgid "API documentation"
+msgstr "API-Dokumentation"
+
+msgid "OpenAPI document"
+msgstr "OpenAPI-Dokument"
+
+msgid "Access"
+msgstr "Zugriff"
+
+msgid ""
+"This API uses the same single sign-on as the rest of the application. "
+"Anyone who can access this deployment can read the current assignments."
+msgstr ""
+"Diese API verwendet dasselbe Single Sign-on wie der Rest der Anwendung. "
+"Alle, die auf diese Installation zugreifen können, können die aktuellen "
+"Zuordnungen lesen."
+
+msgid "Endpoints"
+msgstr "Endpunkte"
+
+msgid "Try it out"
+msgstr "Ausprobieren"
+
+msgid "Schemas"
+msgstr "Schemata"
+
+msgid "Example"
+msgstr "Beispiel"
+
 msgid "Toggle navigation"
 msgstr "Navigation umschalten"
 
@@ -149,11 +226,14 @@ msgstr "Logbuch"
 msgid "Protocols"
 msgstr "Protokolle"
 
-msgid "Organigram"
-msgstr "Organigramm"
-
 msgid "Members"
 msgstr "Mitglieder"
+
+msgid "Rooms"
+msgstr "Räume"
+
+msgid "Organigram"
+msgstr "Organigramm"
 
 msgid "Mentions"
 msgstr "Erwähnungen"
@@ -173,6 +253,12 @@ msgstr "Mit Mitgliedern"
 msgid "With Subgroups"
 msgstr "Mit Untergruppen"
 
+msgid "Graph Height"
+msgstr "Höhe des Graphen"
+
+msgid "Click a group to see its members and their roles."
+msgstr "Zum Anzeigen der Mitglieder und ihrer Rollen auf eine Gruppe klicken."
+
 msgid "Limit to Top Group"
 msgstr "Auf oberste Gruppe beschränken"
 
@@ -181,9 +267,6 @@ msgstr "Auf Benutzer beschränken"
 
 msgid "Solver"
 msgstr "Löser"
-
-msgid "Graph Height"
-msgstr "Höhe des Graphen"
 
 msgid "Search decisions…"
 msgstr "Beschlüsse durchsuchen…"
@@ -271,6 +354,16 @@ msgstr "Alle Rollen"
 msgid "Group"
 msgstr "Gruppe"
 
+msgid "Top"
+msgstr "Top"
+
+msgid "All tops"
+msgstr "Alle Tops"
+
+#, python-format
+msgid "Top %(top)s"
+msgstr "Top %(top)s"
+
 msgid "No members found."
 msgstr "Keine Mitglieder gefunden."
 
@@ -293,12 +386,30 @@ msgid "inactive"
 msgstr "inaktiv"
 
 #, python-format
+msgid "On leave until %(date)s — unavailable in all groups"
+msgstr "Karenz bis %(date)s – in allen Gruppen nicht verfügbar"
+
+msgid "On leave — unavailable in all groups"
+msgstr "Karenz – in allen Gruppen nicht verfügbar"
+
+msgid "Karenz"
+msgstr "Karenz"
+
+#, python-format
+msgid "until %(date)s"
+msgstr "bis %(date)s"
+
+#, python-format
 msgid "since %(date)s"
 msgstr "seit %(date)s"
 
+msgid "currently on leave"
+msgstr "derzeit in Karenz"
+
 msgid ""
 "Role dates are derived from the group pages' edit history; roles that "
-"existed before the bot started tracking are dated to the page's last change."
+"existed before the bot started tracking are dated to the page's last "
+"change."
 msgstr ""
 "Die Rollendaten stammen aus der Bearbeitungshistorie der Gruppenseiten; "
 "Rollen, die vor Beginn der Aufzeichnung bestanden, sind auf die letzte "
@@ -401,15 +512,50 @@ msgstr "Beschlüsse"
 msgid "Untitled"
 msgstr "Ohne Titel"
 
+msgid ""
+"The rooms of the housing project, with the people living in each Top and "
+"the groups using each room."
+msgstr ""
+"Die Räume des Wohnprojekts, mit den Bewohner:innen der einzelnen Tops und"
+" den Gruppen, die den jeweiligen Raum nutzen."
+
+msgid ""
+"No rooms configured yet. Add a floor_config block to the bot "
+"configuration."
+msgstr ""
+"Noch keine Räume konfiguriert. Füge einen floor_config-Block in der Bot-"
+"Konfiguration hinzu."
+
+msgid "Residents"
+msgstr "Bewohner:innen"
+
+msgid "Nobody lives here."
+msgstr "Hier wohnt niemand."
+
+msgid "Groups"
+msgstr "Gruppen"
+
+msgid "No group uses this room."
+msgstr "Keine Gruppe nutzt diesen Raum."
+
+msgid "No rooms on this floor."
+msgstr "Keine Räume auf dieser Etage."
+
 #, python-format
 msgid "No events to display for \"%s\""
 msgstr "Keine Ereignisse für \"%s\" vorhanden"
+
+msgid "Close"
+msgstr "Schließen"
 
 msgid "This group no longer exists."
 msgstr "Diese Gruppe besteht nicht mehr."
 
 msgid "Inactive"
 msgstr "Inaktiv"
+
+msgid "Open in Nextcloud"
+msgstr "In Nextcloud öffnen"
 
 #, python-format
 msgid "Existed from %(start)s to %(end)s"
@@ -425,11 +571,11 @@ msgstr "Kurznamen"
 msgid "Members when it was dissolved"
 msgstr "Mitglieder bei der Auflösung"
 
-msgid "Former members"
-msgstr "Frühere Mitglieder"
+msgid "Recorded in"
+msgstr "Eingetragen in"
 
-msgid "Nobody has left this group yet."
-msgstr "Bisher hat niemand diese Gruppe verlassen."
+msgid "This group has no members."
+msgstr "Diese Gruppe hat keine Mitglieder."
 
 msgid "Chat Channels"
 msgstr "Chat-Kanäle"
@@ -437,18 +583,32 @@ msgstr "Chat-Kanäle"
 msgid "Subgroups"
 msgstr "Untergruppen"
 
-msgid "Close"
-msgstr "Schließen"
-
-msgid "No current roles."
-msgstr "Keine aktuellen Rollen."
+msgid "Former members"
+msgstr "Frühere Mitglieder"
 
 #, python-format
 msgid "%(start)s to %(end)s"
 msgstr "%(start)s bis %(end)s"
 
+msgid "Nobody has left this group yet."
+msgstr "Bisher hat niemand diese Gruppe verlassen."
+
+#, python-format
+msgid "On leave from %(start)s until %(end)s — unavailable in all groups."
+msgstr "Karenz von %(start)s bis %(end)s – in allen Gruppen nicht verfügbar."
+
+#, python-format
+msgid "On leave since %(start)s — unavailable in all groups."
+msgstr "Karenz seit %(start)s – in allen Gruppen nicht verfügbar."
+
+msgid "No current roles."
+msgstr "Keine aktuellen Rollen."
+
 msgid "No past roles recorded."
 msgstr "Keine früheren Rollen erfasst."
+
+msgid "Leave"
+msgstr "Karenz"
 
 msgid "Mention Details for"
 msgstr "Erwähnungsdetails für"
@@ -478,9 +638,6 @@ msgstr "aktuell"
 msgid "Permalink"
 msgstr ""
 
-msgid "Open in Nextcloud"
-msgstr "In Nextcloud öffnen"
-
 msgid "You are viewing an older version of this protocol."
 msgstr "Du siehst eine ältere Version dieses Protokolls."
 
@@ -500,8 +657,8 @@ msgid ""
 "To restore this version, copy the markdown and paste it into the page in "
 "Nextcloud."
 msgstr ""
-"Um diese Version wiederherzustellen, kopiere das Markdown und füge es in die"
-" Seite in Nextcloud ein."
+"Um diese Version wiederherzustellen, kopiere das Markdown und füge es in "
+"die Seite in Nextcloud ein."
 
 msgid "Copy markdown"
 msgstr "Markdown kopieren"
@@ -543,6 +700,11 @@ msgstr "Link"
 msgid "Decision"
 msgstr "Beschluss"
 
+msgid "Nothing recorded under this name — the group or user no longer exists."
+msgstr ""
+"Unter diesem Namen ist nichts gespeichert – die Gruppe oder der Benutzer "
+"existiert nicht mehr."
+
 msgid "Roles in Groups"
 msgstr "Rollen in Gruppen"
 
@@ -558,117 +720,6 @@ msgstr "Seiten, die den Benutzer erwähnen"
 #, python-brace-format
 msgid "Total Mentions: {count}"
 msgstr "Erwähnungen insgesamt: {count}"
-
-#, python-format
-msgid "On leave until %(date)s — unavailable in all groups"
-msgstr "Karenz bis %(date)s – in allen Gruppen nicht verfügbar"
-
-msgid "On leave — unavailable in all groups"
-msgstr "Karenz – in allen Gruppen nicht verfügbar"
-
-msgid "Karenz"
-msgstr "Karenz"
-
-#, python-format
-msgid "until %(date)s"
-msgstr "bis %(date)s"
-
-msgid "currently on leave"
-msgstr "derzeit in Karenz"
-
-#, python-format
-msgid "On leave from %(start)s until %(end)s — unavailable in all groups."
-msgstr "Karenz von %(start)s bis %(end)s – in allen Gruppen nicht verfügbar."
-
-#, python-format
-msgid "On leave since %(start)s — unavailable in all groups."
-msgstr "Karenz seit %(start)s – in allen Gruppen nicht verfügbar."
-
-msgid "Leave"
-msgstr "Karenz"
-
-msgid "Click a group to see its members and their roles."
-msgstr "Zum Anzeigen der Mitglieder und ihrer Rollen auf eine Gruppe klicken."
-
-msgid "This group has no members."
-msgstr "Diese Gruppe hat keine Mitglieder."
-
-msgid "Nothing recorded under this name — the group or user no longer exists."
-msgstr "Unter diesem Namen ist nichts gespeichert – die Gruppe oder der Benutzer existiert nicht mehr."
-
-msgid "Recorded in"
-msgstr "Eingetragen in"
-
-#, python-format
-msgid "%(name)s external API"
-msgstr "Externe API von %(name)s"
-
-msgid ""
-"Read-only access to the current group and member assignments. Access is "
-"controlled by the deployment's single sign-on; historical data (past roles "
-"and leaves) is not exposed."
-msgstr ""
-"Schreibgeschützter Zugriff auf die aktuellen Gruppen- und Mitgliedszuordnungen. "
-"Der Zugriff wird durch das Single Sign-on der Installation geregelt; "
-"historische Daten (frühere Rollen und Karenzen) werden nicht bereitgestellt."
-
-msgid "Available to anyone who can access this deployment."
-msgstr "Für alle zugänglich, die auf diese Installation zugreifen können."
-
-msgid "List all groups with their current members"
-msgstr "Alle Gruppen mit ihren aktuellen Mitgliedern auflisten"
-
-msgid ""
-"Every active group with its parent group and the members that currently hold "
-"a role in it. Retired groups are not included."
-msgstr ""
-"Jede aktive Gruppe mit ihrer übergeordneten Gruppe und den Mitgliedern, die "
-"derzeit eine Rolle darin haben. Aufgelöste Gruppen sind nicht enthalten."
-
-msgid "Current groups and their members"
-msgstr "Aktuelle Gruppen und ihre Mitglieder"
-
-msgid "List all members with their current groups"
-msgstr "Alle Mitglieder mit ihren aktuellen Gruppen auflisten"
-
-msgid ""
-"Every current member with the groups and roles they hold right now. Members "
-"without a current group are included with an empty list."
-msgstr ""
-"Jedes aktuelle Mitglied mit den Gruppen und Rollen, die es derzeit hat. "
-"Mitglieder ohne aktuelle Gruppe werden mit einer leeren Liste ausgegeben."
-
-msgid "Current members and their groups"
-msgstr "Aktuelle Mitglieder und ihre Gruppen"
-
-msgid "API documentation"
-msgstr "API-Dokumentation"
-
-msgid "OpenAPI document"
-msgstr "OpenAPI-Dokument"
-
-msgid "Access"
-msgstr "Zugriff"
-
-msgid ""
-"This API uses the same single sign-on as the rest of the application. Anyone "
-"who can access this deployment can read the current assignments."
-msgstr ""
-"Diese API verwendet dasselbe Single Sign-on wie der Rest der Anwendung. Alle, "
-"die auf diese Installation zugreifen können, können die aktuellen Zuordnungen "
-"lesen."
-
-msgid "Endpoints"
-msgstr "Endpunkte"
-
-msgid "Try it out"
-msgstr "Ausprobieren"
-
-msgid "Schemas"
-msgstr "Schemata"
-
-msgid "Example"
-msgstr "Beispiel"
 
 #~ msgid "Hierarchical layout"
 #~ msgstr "Hierarchische Darstellung"
@@ -693,12 +744,12 @@ msgstr "Beispiel"
 
 #~ msgid ""
 #~ "🔴 Users | 📋 Protocols (blue) | "
-#~ "👥 Group Pages (green) | 📄 Other "
-#~ "Pages (gold)"
+#~ "👥 Group Pages (green) | 📄 Other"
+#~ " Pages (gold)"
 #~ msgstr ""
 #~ "🔴 Benutzer | 📋 Protokolle (blau) |"
-#~ " 👥 Gruppenseiten (grün) | 📄 Andere "
-#~ "Seiten (gold)"
+#~ " 👥 Gruppenseiten (grün) | 📄 Andere"
+#~ " Seiten (gold)"
 
 #~ msgid "Filter by User"
 #~ msgstr "Nach Benutzer filtern"

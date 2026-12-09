@@ -30,6 +30,12 @@
           <option value="{{ name }}" {% if name == selected_group %}selected{% endif %}>{{ name }}</option>
         {% endfor %}
       </select>
+      <select name="top" aria-label="{{ _('Top') }}" onchange="this.form.submit()">
+        <option value="">{{ _("All tops") }}</option>
+        {% for top in tops %}
+          <option value="{{ top }}" {% if top == selected_top %}selected{% endif %}>{{ _("Top %(top)s") | format(top=top) }}</option>
+        {% endfor %}
+      </select>
     </div>
   </form>
 
@@ -43,6 +49,7 @@
         <thead>
           <tr>
             <th scope="col">{{ _("Member") }}</th>
+            <th scope="col">{{ _("Top") }}</th>
             <th scope="col">{{ _("Current roles") }}</th>
             <th scope="col">{{ _("Past roles") }}</th>
           </tr>
@@ -64,6 +71,13 @@
                     class="member-on-leave"
                     title="{% if member.leave_until %}{{ _('On leave until %(date)s — unavailable in all groups') | format(date=member.leave_until) }}{% else %}{{ _('On leave — unavailable in all groups') }}{% endif %}"
                   >{{ _("Karenz") }}{% if member.leave_until %} <span class="member-on-leave-date">{{ _("until %(date)s") | format(date=member.leave_until) }}</span>{% endif %}</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if member.top_display %}
+                  <span class="member-top">{{ member.top_display }}</span>
+                {% else %}
+                  <span class="meta">—</span>
                 {% endif %}
               </td>
               <td>

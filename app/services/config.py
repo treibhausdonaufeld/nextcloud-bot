@@ -26,6 +26,12 @@ class OrganisationConfig(BaseModel):
     group_shortname_keywords: List[str] = Field(
         default_factory=lambda: ["schlagwörter", "kurznamen", "shortnames"]
     )
+    # Keywords introducing the rooms a group uses, e.g.
+    # "**Räume:** Viertelsaal, Viertelküche". The names are matched against
+    # `BotConfig.floor_config` (case-insensitively, ignoring a leading "Top").
+    group_room_keywords: List[str] = Field(
+        default_factory=lambda: ["räume", "raum", "rooms", "room"]
+    )
     # Keywords introducing extra Matrix chat groups on a group page, e.g.
     # "Chat-Gruppen: Fragen an AG Struktur, Termine". Each comma-separated
     # name becomes an additional public room next to the group's own one.
@@ -547,6 +553,14 @@ class BotConfig(BaseModel):
     notifier: NotifierConfig = NotifierConfig()
     chat: ChatConfig = ChatConfig()
 
+    # Physical rooms of the housing project, grouped by floor. Numeric room
+    # names are Top numbers (the part after the "/" in a member's address,
+    # e.g. "Simone-Veil-Gasse 7/33" -> "33"); anything else is a shared room
+    # such as "Viertelsaal". Groups name the rooms they use on their page
+    # ("**Räume:** Viertelsaal"), and /rooms builds the directory from this
+    # mapping plus those assignments.
+    floor_config: Dict[int, List[str]] = Field(default_factory=dict)
+
     data: Dict = {}
 
     @field_validator("sleep_minutes")
@@ -554,6 +568,42 @@ class BotConfig(BaseModel):
         if v < 0:
             raise ValueError("sleep_minutes must be non-negative")
         return v
+
+    @field_validator("floor_config", mode="before")
+    @classmethod
+    def split_floor_rooms(cls, value):
+        """Accept "1,2,3" as well as a YAML list for a floor's rooms.
+
+        The compact comma-separated form is what the config page documents;
+        lists work too, so a floor with no numeric Tops stays readable.
+        """
+        if not value:
+            return {}
+
+        if not isinstance(value, dict):
+            raise ValueError("floor_config must map floor numbers to room lists")
+
+        parsed: Dict[int, List[str]] = {}
+        for floor, rooms in value.items():
+            try:
+                floor_number = int(str(floor).strip())
+            except (TypeError, ValueError):
+                raise ValueError(f"floor_config key {floor!r} is not a number")
+
+            if rooms is None:
+                entries: list = []
+            elif isinstance(rooms, str):
+                entries = rooms.split(",")
+            elif isinstance(rooms, (list, tuple, set)):
+                entries = list(rooms)
+            else:
+                entries = [rooms]
+
+            parsed[floor_number] = [
+                str(room).strip() for room in entries if str(room).strip()
+            ]
+
+        return parsed
 
     @classmethod
     def load_config(cls) -> BotConfig:

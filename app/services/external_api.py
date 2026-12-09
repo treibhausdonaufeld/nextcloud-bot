@@ -38,6 +38,11 @@ class GroupMembership(BaseModel):
     displayname: str = Field(
         description="Human readable name, falling back to the username"
     )
+    top: str = Field(
+        default="",
+        description='Top number from the Nextcloud address ("33" for '
+        '"Simone-Veil-Gasse 7/33"), or an empty string',
+    )
     role: RoleName = Field(
         description="Role in this group: `coordination`, `delegate` or `member`"
     )
@@ -77,6 +82,11 @@ class MemberWithGroups(BaseModel):
     displayname: str = Field(
         description="Human readable name, falling back to the username"
     )
+    top: str = Field(
+        default="",
+        description='Top number from the Nextcloud address ("33" for '
+        '"Simone-Veil-Gasse 7/33"), or an empty string',
+    )
     groups: list[MemberGroup]
 
 
@@ -102,6 +112,7 @@ def _user_fields(user_list: NCUserList, username: str) -> dict[str, str]:
         "username": username,
         "authentik_username": (user.authentik_username if user else "") or "",
         "displayname": (user.displayname if user else "") or username,
+        "top": (getattr(user, "top", "") if user else "") or "",
     }
 
 
