@@ -14,9 +14,12 @@ from ravyn.responses import JSONResponse
 from app.i18n import activate, template_context
 from app.services.external_api import (
     GroupsResponse,
+    ROOM_FILTERS,
     MembersResponse,
+    RoomsResponse,
     groups_payload,
     members_payload,
+    rooms_payload,
 )
 from app.settings import _, settings
 
@@ -41,6 +44,26 @@ def api_members(request: Request) -> JSONResponse:
     return JSONResponse(members_payload(), headers={"Cache-Control": "no-store"})
 
 
+@get(
+    "/api/v1/rooms",
+    summary="List all rooms with floor, residents and responsible groups",
+    tags=["External API"],
+)
+def api_rooms(request: Request, kind: str = "all") -> JSONResponse:
+    """Configured rooms; `?kind=community` keeps the shared rooms only."""
+    kind = (kind or "all").strip().lower()
+    if kind not in ROOM_FILTERS:
+        return JSONResponse(
+            {
+                "detail": f"Invalid kind {kind!r}, expected one of: "
+                + ", ".join(ROOM_FILTERS)
+            },
+            status_code=400,
+            headers={"Cache-Control": "no-store"},
+        )
+    return JSONResponse(rooms_payload(kind), headers={"Cache-Control": "no-store"})
+
+
 def _model_schema(model: type[BaseModel], components: dict[str, Any]) -> dict[str, str]:
     """Register `model` (and nested models) in `components`, return a $ref."""
     schema = model.model_json_schema(ref_template="#/components/schemas/{model}")
@@ -55,6 +78,7 @@ def openapi_spec() -> dict[str, Any]:
     components: dict[str, Any] = {}
     groups_schema = _model_schema(GroupsResponse, components)
     members_schema = _model_schema(MembersResponse, components)
+    rooms_schema = _model_schema(RoomsResponse, components)
 
     return {
         "openapi": "3.1.0",
@@ -62,7 +86,8 @@ def openapi_spec() -> dict[str, Any]:
             "title": _("%(name)s external API") % {"name": settings.name},
             "version": "1.0.0",
             "description": _(
-                "Read-only access to the current group and member assignments. "
+                "Read-only access to the current group and member assignments "
+                "and the room directory. "
                 "Access is controlled by the deployment's single sign-on; "
                 "historical data (past roles and leaves) is not exposed."
             ),
@@ -108,6 +133,45 @@ def openapi_spec() -> dict[str, Any]:
                             "description": _("Current members and their groups"),
                             "content": {"application/json": {"schema": members_schema}},
                         },
+                    },
+                }
+            },
+            "/api/v1/rooms": {
+                "get": {
+                    "tags": ["External API"],
+                    "summary": _(
+                        "List all rooms with floor, residents and responsible groups"
+                    ),
+                    "description": _(
+                        "Every room configured in the floor configuration with its "
+                        "floor, the members living there (Tops only) and the active "
+                        "groups that name the room on their page, with their "
+                        "coordinators as contact persons. Use kind=community to get "
+                        "the shared rooms only, e.g. for a cleaning schedule."
+                    ),
+                    "operationId": "list_external_rooms",
+                    "parameters": [
+                        {
+                            "name": "kind",
+                            "in": "query",
+                            "required": False,
+                            "description": _(
+                                "Which rooms to list: all (default), community "
+                                "(shared rooms only) or private (Tops only)"
+                            ),
+                            "schema": {
+                                "type": "string",
+                                "enum": list(ROOM_FILTERS),
+                                "default": "all",
+                            },
+                        }
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": _("Configured rooms"),
+                            "content": {"application/json": {"schema": rooms_schema}},
+                        },
+                        "400": {"description": _("Unknown value for kind")},
                     },
                 }
             },

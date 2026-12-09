@@ -15,6 +15,7 @@ from app.controllers.api import (
     api_groups,
     api_members,
     api_openapi,
+    api_rooms,
 )
 from app.controllers.dashboard import search_results
 from app.controllers.groups import group_detail, groups_graph, groups_page
@@ -88,6 +89,7 @@ app = Ravyn(
         Gateway(handler=switch_language),
         Gateway(handler=api_groups),
         Gateway(handler=api_members),
+        Gateway(handler=api_rooms),
         Gateway(handler=api_openapi),
         Gateway(handler=api_docs),
         Gateway(handler=index),

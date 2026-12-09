@@ -122,7 +122,12 @@ existing groups only fill `rooms` when their page is parsed again
 `app/controllers/api.py` serves a read-only OpenAPI 3.1 API for other tools and
 `app/services/external_api.py` builds its two views from the same data: all
 active groups with their parent group and current members (`/api/v1/groups`),
-or all current members with their current groups (`/api/v1/members`). Only the
+or all current members with their current groups (`/api/v1/members`), plus
+the room directory (`/api/v1/rooms`: every `floor_config` room with its floor,
+`kind` community/private, the residents of a Top and the active groups naming
+the room with their coordinators; `?kind=community` lists shared rooms only,
+e.g. for a cleaning app, `?kind=private` Tops only). `rooms_payload()` reuses
+`floor_rows()` from `app/services/rooms.py`, so it matches `/rooms`. Only the
 present is exposed — `Group.active_cached()` plus its parsed role fields;
 `GroupRole` and `MemberLeave` history is deliberately ignored, and retired
 groups are left out. The endpoints carry no auth of their own: the whole
