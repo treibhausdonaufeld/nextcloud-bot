@@ -94,8 +94,10 @@ Being on leave is a property of the _person_, not of a single group: whoever is 
 The `users` table stores the Nextcloud profile `address` and the **Top** parsed
 from it (`extract_top` in `app/models/user.py`: the part after the first `/`,
 so "Simone-Veil-Gasse 7/33, 1210 Wien" becomes "33"). The address is filled by
-`update_from_nextcloud()`; `/members` shows a Top column, a Top filter and the
-member dialog shows the Top and its configured floor. Both external API views
+`update_from_nextcloud()`, together with the profile `phone` (and `email`);
+`/members` shows a Top column, a Top filter and the member dialog shows the
+Top, its configured floor and the contact details (full address, phone as a
+`tel:` link, email as a `mailto:` link). Both external API views
 carry `top`.
 
 The physical room directory is configured statically in the bot-config YAML as

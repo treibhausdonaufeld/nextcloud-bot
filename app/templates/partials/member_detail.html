@@ -11,6 +11,23 @@
     </p>
   {% endif %}
 
+  {% if address or phone or email %}
+    <dl class="member-contact">
+      {% if address %}
+        <dt>{{ _("Address") }}</dt>
+        <dd>{{ address }}</dd>
+      {% endif %}
+      {% if phone %}
+        <dt>{{ _("Phone") }}</dt>
+        <dd><a href="tel:{{ phone | replace(' ', '') }}">{{ phone }}</a></dd>
+      {% endif %}
+      {% if email %}
+        <dt>{{ _("Email") }}</dt>
+        <dd><a href="mailto:{{ email }}">{{ email }}</a></dd>
+      {% endif %}
+    </dl>
+  {% endif %}
+
   {% if current_leave %}
     <p class="leave-notice">
       <span class="member-on-leave">{{ _("Karenz") }}</span>

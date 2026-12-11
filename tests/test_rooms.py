@@ -36,12 +36,16 @@ class TestTopFromAddress:
                 id="alice",
                 displayname="Alice",
                 address="Simone-Veil-Gasse 7/33, 1210 Wien",
+                phone="+43 660 1234567",
+                email="alice@example.org",
             )
         )
 
         assert user.address == "Simone-Veil-Gasse 7/33, 1210 Wien"
         assert user.top == "33"
         assert user.top_display == "Top 33"
+        assert user.phone == "+43 660 1234567"
+        assert user.email == "alice@example.org"
 
 
 class TestFloorConfig:

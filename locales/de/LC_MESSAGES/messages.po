@@ -752,6 +752,15 @@ msgstr "Seiten, die den Benutzer erwähnen"
 msgid "Total Mentions: {count}"
 msgstr "Erwähnungen insgesamt: {count}"
 
+msgid "Address"
+msgstr "Adresse"
+
+msgid "Phone"
+msgstr "Telefon"
+
+msgid "Email"
+msgstr "E-Mail"
+
 #~ msgid "No rooms on this floor."
 #~ msgstr "Keine Räume auf dieser Etage."
 

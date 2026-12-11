@@ -42,6 +42,7 @@ class OCSUser(BaseModel):
     id: str = ""
     email: str = ""
     address: str = ""
+    phone: str = ""
 
     displayname: str | None = Field(None, alias="displayname")
 
@@ -76,6 +77,8 @@ class NCUser(BaseDBModel):
     # in the room directory; the address itself is kept for reference.
     address: str = edgy.CharField(max_length=255, default="")
     top: str = edgy.CharField(max_length=32, default="")
+    # Phone number from the Nextcloud profile, shown in the member dialog.
+    phone: str = edgy.CharField(max_length=64, default="")
     enabled: bool = edgy.BooleanField(default=True)
     groups: List[str] = edgy.JSONField(default=list)
     language: str | None = edgy.CharField(max_length=16, null=True)
@@ -119,6 +122,7 @@ class NCUser(BaseDBModel):
         self.displayname = ocs.displayname or ""
         self.address = ocs.address or ""
         self.top = extract_top(self.address)
+        self.phone = ocs.phone or ""
         self.enabled = ocs.enabled
         self.groups = ocs.groups
         self.language = ocs.language

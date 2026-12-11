@@ -167,6 +167,11 @@ async def _migrate_schema() -> None:
             "ALTER TABLE users ADD COLUMN top VARCHAR(32) NOT NULL DEFAULT ''"
         )
         logger.info("Migrated users table: added top column")
+    if "phone" not in user_columns:
+        await database.execute(
+            "ALTER TABLE users ADD COLUMN phone VARCHAR(64) NOT NULL DEFAULT ''"
+        )
+        logger.info("Migrated users table: added phone column")
 
     # Early protocol_media versions stored attachment bytes as a database
     # blob; media now lives on disk. Drop the old table (attachments are

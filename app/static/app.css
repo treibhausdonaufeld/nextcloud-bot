@@ -1771,3 +1771,19 @@ mark {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+
+/* Contact details (address, phone, email) in the member dialog */
+.member-contact {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin-bottom: 1rem;
+}
+.member-contact dt {
+  font-weight: 600;
+  margin: 0;
+}
+.member-contact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
