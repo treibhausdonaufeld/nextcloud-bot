@@ -122,6 +122,47 @@ class TestGroupsPayload:
 
         assert [member["role"] for member in members] == ["coordination"]
 
+    def test_groups_carry_their_primary_matrix_room(self):
+        with (
+            patch("app.services.external_api.matrix_enabled", return_value=True),
+            patch(
+                "app.services.matrix_rooms.settings.matrix.server_name", "example.com"
+            ),
+        ):
+            rooms = {
+                group["name"]: group["matrix_room"]
+                for group in api_controller.groups_payload()["groups"]
+            }
+
+        assert rooms["AG Struktur"] == "#ag-struktur:example.com"
+        assert rooms["UG IT"] == "#ug-it:example.com"
+
+    def test_matrix_room_does_not_name_an_extra_channel(self):
+        group = Group(
+            name="AG Struktur",
+            page_id=1,
+            chat_channels=["Fragen an AG Struktur"],
+        )
+        with (
+            patch("app.services.external_api.matrix_enabled", return_value=True),
+            patch(
+                "app.services.matrix_rooms.settings.matrix.server_name", "example.com"
+            ),
+            patch.object(Group, "active_cached", return_value=[group]),
+        ):
+            payload = api_controller.groups_payload()
+
+        assert payload["groups"][0]["matrix_room"] == "#ag-struktur:example.com"
+
+    def test_matrix_room_is_empty_without_a_homeserver(self):
+        with patch("app.services.external_api.matrix_enabled", return_value=False):
+            rooms = [
+                group["matrix_room"]
+                for group in api_controller.groups_payload()["groups"]
+            ]
+
+        assert rooms == ["", ""]
+
 
 class TestMembersPayload:
     def test_groups_the_assignments_by_member(self):

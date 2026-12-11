@@ -30,7 +30,8 @@ from app.settings import _, settings
     tags=["External API"],
 )
 def api_groups(request: Request) -> JSONResponse:
-    """Current groups with the role each member holds right now."""
+    """Current groups with their primary Matrix room and the role each member
+    holds right now."""
     return JSONResponse(groups_payload(), headers={"Cache-Control": "no-store"})
 
 
@@ -105,9 +106,9 @@ def openapi_spec() -> dict[str, Any]:
                     "tags": ["External API"],
                     "summary": _("List all groups with their current members"),
                     "description": _(
-                        "Every active group with its parent group and the members "
-                        "that currently hold a role in it. Retired groups are not "
-                        "included."
+                        "Every active group with its parent group, its primary "
+                        "Matrix room and the members that currently hold a role "
+                        "in it. Retired groups are not included."
                     ),
                     "operationId": "list_external_groups",
                     "responses": {

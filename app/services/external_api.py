@@ -10,7 +10,7 @@ Two shapes are built from the same data, so an external tool can pick the
 direction that suits it:
 
 - :func:`groups_payload` groups the members by group (and carries the parent
-  group of every group);
+  group and the primary Matrix room of every group);
 - :func:`members_payload` groups the groups by member (and includes members
   without any current group).
 
@@ -27,6 +27,8 @@ from pydantic import BaseModel, Field
 
 from app.models import Group, NCUserList
 from app.models.group_role import ROLE_FIELDS, ROLES
+from app.services.matrix import matrix_enabled
+from app.services.matrix_rooms import group_channels, room_alias
 from app.services.rooms import floor_rows
 
 RoleName = Literal["coordination", "delegate", "member"]
@@ -61,6 +63,12 @@ class GroupWithMembers(BaseModel):
     parent_group: str | None = Field(
         default=None,
         description="Name of the parent group, or null for a top-level group",
+    )
+    matrix_room: str = Field(
+        default="",
+        description="Alias of the group's primary Matrix room "
+        '("#ag-struktur:example.com"), or an empty string when Matrix chat '
+        "is not configured",
     )
     members: list[GroupMembership]
 
@@ -124,6 +132,23 @@ def _user_fields(user_list: NCUserList, username: str) -> dict[str, str]:
     }
 
 
+def _primary_matrix_room(group: Group) -> str:
+    """Alias of the room named after the group, or "" when Matrix is unset.
+
+    Every active group gets one public room derived from its name
+    (`"AG Struktur"` -> `#ag-struktur:<server>`, see
+    `app.services.matrix_rooms.channels_for`); the extra channels of its page
+    come behind it. Without a configured homeserver no such room exists, so
+    the field stays empty rather than pointing at nothing.
+    """
+    if not matrix_enabled():
+        return ""
+
+    # The group's own room comes first, the extra page channels behind it.
+    channels = group_channels(group)
+    return room_alias(channels[0]) if channels else ""
+
+
 def _assignments(group: Group) -> list[tuple[str, str]]:
     """Current (username, role) pairs of a group, deduplicated by seniority.
 
@@ -160,6 +185,7 @@ def groups_payload() -> dict[str, Any]:
             {
                 "name": group.name,
                 "parent_group": group.parent_group or None,
+                "matrix_room": _primary_matrix_room(group),
                 "members": members,
             }
         )

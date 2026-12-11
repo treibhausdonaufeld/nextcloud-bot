@@ -113,6 +113,11 @@ def group_channels(group: "Group") -> List[Channel]:
     return channels_for([group.name, *(group.chat_channels or [])])
 
 
+def room_alias(channel: Channel) -> str:
+    """The full alias of a channel's room (`#ag-struktur:example.com`)."""
+    return f"#{channel.slug}:{settings.matrix.server_name}"
+
+
 def room_channel(name: str) -> Optional[Channel]:
     """One regular room from a config entry, or None when the name is empty."""
     channels = channels_for([name])
@@ -202,11 +207,10 @@ def group_channel_links(group: "Group") -> List[Dict[str, str]]:
     if not matrix_enabled():
         return []
 
-    server = settings.matrix.server_name
     return [
         {
-            "alias": f"#{channel.slug}:{server}",
-            "url": f"https://matrix.to/#/{quote(f'#{channel.slug}:{server}', safe='')}",
+            "alias": room_alias(channel),
+            "url": f"https://matrix.to/#/{quote(room_alias(channel), safe='')}",
         }
         for channel in group_channels(group)
     ]

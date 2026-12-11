@@ -122,21 +122,24 @@ existing groups only fill `rooms` when their page is parsed again
 ### External API
 
 `app/controllers/api.py` serves a read-only OpenAPI 3.1 API for other tools and
-`app/services/external_api.py` builds its two views from the same data: all
-active groups with their parent group and current members (`/api/v1/groups`),
-or all current members with their current groups (`/api/v1/members`), plus
-the room directory (`/api/v1/rooms`: every `floor_config` room with its floor,
-`kind` community/private, the residents of a Top and the active groups naming
-the room with their coordinators; `?kind=community` lists shared rooms only,
-e.g. for a cleaning app, `?kind=private` Tops only). `rooms_payload()` reuses
-`floor_rows()` from `app/services/rooms.py`, so it matches `/rooms`. Only the
-present is exposed — `Group.active_cached()` plus its parsed role fields;
-`GroupRole` and `MemberLeave` history is deliberately ignored, and retired
-groups are left out. The endpoints carry no auth of their own: the whole
-deployment sits behind the SSO proxy, so everyone who can reach the app can
-read them. The hand-written spec is served at `/api/openapi.json`, and
-`/api/docs` renders it in `api_docs.html`. Add new endpoints to both the spec
-helper and the docs page.
+`app/services/external_api.py` builds its three views from the same data: all
+active groups with their parent group, their primary Matrix room and current
+members (`/api/v1/groups`), all current members with their current groups
+(`/api/v1/members`), plus the room directory (`/api/v1/rooms`: every
+`floor_config` room with its floor, `kind` community/private, the residents of
+a Top and the active groups naming the room with their coordinators;
+`?kind=community` lists shared rooms only, e.g. for a cleaning app,
+`?kind=private` Tops only). `rooms_payload()` reuses `floor_rows()` from
+`app/services/rooms.py`, so it matches `/rooms`. Only the present is exposed —
+`Group.active_cached()` plus its parsed role fields; `GroupRole` and
+`MemberLeave` history is deliberately ignored, and retired groups are left out.
+`matrix_room` carries the alias of the room derived from the group name
+(`#ag-struktur:example.com`, via `matrix_rooms.room_alias()`), stays empty
+while Matrix is not configured, and never names one of the extra channels from
+the page. The endpoints carry no auth of their own: the whole deployment sits
+behind the SSO proxy, so everyone who can reach the app can read them. The
+hand-written spec is served at `/api/openapi.json`, and `/api/docs` renders it
+in `api_docs.html`. Add new endpoints to both the spec helper and the docs page.
 
 ### Protocol versioning & media
 
