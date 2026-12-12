@@ -1748,14 +1748,6 @@ mark {
   margin-bottom: 0.75rem;
 }
 
-.room-card h4 {
-  margin: 0.75rem 0 0.35rem;
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--pico-muted-color);
-}
-
 .room-residents,
 .room-groups {
   margin: 0;

@@ -45,11 +45,21 @@ def current_assignments(groups: list[Group]) -> list[dict]:
                     {
                         "username": username,
                         "group": group.name,
+                        "emoji": group.emoji or "",
                         "page_id": group.page_id,
                         "role": role,
                     }
                 )
     return assignments
+
+
+def group_emoji(group_name: str) -> str:
+    """Emoji of a group by name, or "" (retired groups included)."""
+    if not group_name:
+        return ""
+    return {group.name: group.emoji or "" for group in Group.all_cached()}.get(
+        group_name, ""
+    )
 
 
 def _decorate(assignment: dict, start: int | None) -> dict:
@@ -255,6 +265,7 @@ def role_holders(role: str, group_name: str = "") -> tuple[list[dict], list[dict
     """Members who hold (current) and held (past) a role, newest first."""
     user_list = NCUserList()
     leaves = MemberLeave.current_by_user()
+    emojis = {group.name: group.emoji or "" for group in Group.all_cached()}
     current: list[dict] = []
     past: list[dict] = []
     for row in GroupRole.for_role(role, group_name):
@@ -263,6 +274,7 @@ def role_holders(role: str, group_name: str = "") -> tuple[list[dict], list[dict
             "username": row.username,
             "displayname": (user.displayname if user else "") or row.username,
             "group": row.group_name,
+            "emoji": emojis.get(row.group_name, ""),
             "hue": group_hue(row.group_name),
             "start": row.start_display,
             "end": row.end_display,
@@ -353,6 +365,7 @@ def role_detail(request: Request, role: str, group: str = "") -> Template:
             role=role,
             role_label=role_label(role) if role in ROLES else role,
             group_name=group,
+            group_emoji=group_emoji(group),
             hue=group_hue(group),
             current_holders=current,
             past_holders=past,

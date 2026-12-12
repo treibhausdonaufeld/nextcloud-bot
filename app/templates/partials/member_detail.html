@@ -50,7 +50,7 @@
     <ul class="role-history">
       {% for role in current_roles %}
         <li>
-          {{ badges.role_badge(role.group, role.role, role.role_label, role.hue) }}
+          {{ badges.role_badge(role.group, role.role, role.role_label, role.hue, emoji=role.emoji) }}
           <span class="role-period">{{ _("since %(date)s") | format(date=role.start) }}</span>
         </li>
       {% endfor %}
@@ -64,7 +64,7 @@
     <ul class="role-history">
       {% for role in past_roles %}
         <li>
-          {{ badges.role_badge(role.group, role.role, role.role_label, role.hue, "role-badge-past") }}
+          {{ badges.role_badge(role.group, role.role, role.role_label, role.hue, "role-badge-past", emoji=role.emoji) }}
           <span class="role-period">{{ _("%(start)s to %(end)s") | format(start=role.start, end=role.end) }}</span>
         </li>
       {% endfor %}

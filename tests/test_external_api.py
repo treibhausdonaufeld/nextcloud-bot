@@ -20,6 +20,7 @@ def active_groups():
             name="AG Struktur",
             page_id=1,
             parent_group="Koordinationskreis",
+            emoji="🏢",
             coordination=["alice"],
             delegate=["bob"],
             members=[],
@@ -28,6 +29,7 @@ def active_groups():
             name="UG IT",
             page_id=2,
             parent_group="AG Struktur",
+            emoji="💻",
             coordination=[],
             delegate=[],
             members=["bob", "dave"],
@@ -163,6 +165,14 @@ class TestGroupsPayload:
 
         assert rooms == ["", ""]
 
+    def test_groups_carry_the_emoji_from_their_page(self):
+        emojis = {
+            group["name"]: group["emoji"]
+            for group in api_controller.groups_payload()["groups"]
+        }
+
+        assert emojis == {"AG Struktur": "🏢", "UG IT": "💻"}
+
 
 class TestMembersPayload:
     def test_groups_the_assignments_by_member(self):
@@ -232,6 +242,18 @@ class TestMembersPayload:
 
         assert by_group == by_member
 
+    def test_group_entries_carry_the_group_emoji(self):
+        members = {
+            member["username"]: member
+            for member in api_controller.members_payload()["members"]
+        }
+
+        assert members["alice"]["groups"][0]["emoji"] == "🏢"
+        assert [group["emoji"] for group in members["bob"]["groups"]] == [
+            "🏢",
+            "💻",
+        ]
+
 
 class TestHandlers:
     def test_groups_endpoint_returns_the_payload(self):
@@ -261,6 +283,8 @@ class TestHandlers:
         assert "GroupsResponse" in spec["components"]["schemas"]
         assert "MembersResponse" in spec["components"]["schemas"]
         assert "RoomsResponse" in spec["components"]["schemas"]
+        for model in ("GroupWithMembers", "MemberGroup", "Room", "ResponsibleGroup"):
+            assert "emoji" in spec["components"]["schemas"][model]["properties"]
 
     def test_docs_page_gets_the_spec(self):
         template = api_controller.api_docs.fn(request_with())
@@ -277,7 +301,13 @@ def room_directory(active_groups):
     NCUserList._cached_users["bob"].top = "34"
     active_groups[0].rooms = ["Viertelsaal", "Waschküche"]
     active_groups[1].rooms = ["Top 33"]
-    config = BotConfig(floor_config={-1: "Waschküche", 0: "Viertelsaal", 3: "33, 34"})
+    config = BotConfig(
+        floor_config={
+            -1: "Waschküche 🧺",
+            0: "Viertelsaal 🗣️",
+            3: "33 🏠, 34",
+        }
+    )
     members = [NCUserList._cached_users[name] for name in ("alice", "bob", "dave")]
     with (
         patch.object(rooms_service, "bot_config", config),
@@ -297,6 +327,16 @@ class TestRoomsPayload:
             ("Top 33", 3, "private"),
             ("Top 34", 3, "private"),
         ]
+
+    def test_rooms_carry_the_emoji_from_the_floor_config(self):
+        rooms = {
+            room["label"]: room for room in api_controller.rooms_payload()["rooms"]
+        }
+
+        assert rooms["Waschküche"]["emoji"] == "🧺"
+        assert rooms["Viertelsaal"]["emoji"] == "🗣️"
+        assert rooms["Top 33"]["emoji"] == "🏠"
+        assert rooms["Top 34"]["emoji"] == "🏠"
 
     def test_tops_list_their_residents(self):
         rooms = {
@@ -321,9 +361,11 @@ class TestRoomsPayload:
 
         (group,) = rooms["Viertelsaal"]["groups"]
         assert group["name"] == "AG Struktur"
+        assert group["emoji"] == "🏢"
         assert group["parent_group"] == "Koordinationskreis"
         assert [person["username"] for person in group["coordination"]] == ["alice"]
         assert [group["name"] for group in rooms["Top 33"]["groups"]] == ["UG IT"]
+        assert [group["emoji"] for group in rooms["Top 33"]["groups"]] == ["💻"]
         assert rooms["Top 34"]["groups"] == []
 
     def test_community_filter_drops_private_rooms(self):

@@ -4,7 +4,7 @@
      onclick="event.preventDefault(); var d = this.closest('dialog'); if (d) d.close();">✕</a>
   {# The parent is a link back up the tree, so a dialog reached from a
      subgroup is not a dead end. #}
-  <h3>{% if group.parent_group %}{{ badges.group_link(group.parent_group, "group-crumb") }} <span aria-hidden="true">➡️</span> {% endif %}{{ group.name }}{% if not active %}
+  <h3>{% if group.parent_group %}{{ badges.group_link(group.parent_group, "group-crumb") }} <span aria-hidden="true">➡️</span> {% endif %}{% if group.emoji %}<span class="group-emoji" aria-hidden="true">{{ group.emoji }}</span> {% endif %}{{ group.name }}{% if not active %}
     {# The group is gone (its page was archived or deleted); everything below
        describes how it looked when that happened. #}
     <span class="group-retired" title="{{ _('This group no longer exists.') }}">{{ _("Inactive") }}</span>
@@ -88,7 +88,7 @@
     <h4>{{ _("Rooms") }}</h4>
     <p class="group-rooms">
       {% for room in rooms %}
-        <a href="/rooms#{{ room.anchor }}">{{ room.name }}</a>{% if not loop.last %}, {% endif %}
+        <a href="/rooms#{{ room.anchor }}">{% if room.emoji %}{{ room.emoji }} {% endif %}{{ room.name }}</a>{% if not loop.last %}, {% endif %}
       {% endfor %}
     </p>
   {% endif %}
@@ -107,7 +107,7 @@
     <ul class="role-history">
       {% for subgroup in subgroups %}
         <li>
-          {{ badges.group_link(subgroup.name) }}
+          {{ badges.group_link(subgroup.name, emoji=subgroup.emoji) }}
           <span class="role-period">{{ _n("%(num)d member", "%(num)d members", subgroup.all_members | length) | format(num=subgroup.all_members | length) }}</span>
         </li>
       {% endfor %}

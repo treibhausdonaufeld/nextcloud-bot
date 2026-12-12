@@ -9,7 +9,7 @@
          unlike `safe`, which would let anything through. #}
       {{ _("%(role)s of %(group)s") | escape | format(
            role=role_label,
-           group=badges.group_link(group_name, "group-crumb"),
+           group=badges.group_link(group_name, "group-crumb", emoji=group_emoji),
          ) }}
     {% else %}
       {{ role_label }}
@@ -23,7 +23,7 @@
         <li>
           <a href="#detail" hx-get="/members/user/{{ holder.username | urlencode }}" hx-target="#detail">{{ holder.displayname }}</a>
           {% if not group_name %}
-            {{ badges.group_link(holder.group, "role-badge", holder.hue if holder.hue is not none else 0) }}
+            {{ badges.group_link(holder.group, "role-badge", holder.hue if holder.hue is not none else 0, holder.emoji) }}
           {% endif %}
           {% if holder.on_leave %}
             <span
@@ -46,7 +46,7 @@
         <li>
           <a href="#detail" hx-get="/members/user/{{ holder.username | urlencode }}" hx-target="#detail">{{ holder.displayname }}</a>
           {% if not group_name %}
-            {{ badges.group_link(holder.group, "role-badge role-badge-past", holder.hue if holder.hue is not none else 0) }}
+            {{ badges.group_link(holder.group, "role-badge role-badge-past", holder.hue if holder.hue is not none else 0, holder.emoji) }}
           {% endif %}
           <span class="role-period">{{ _("%(start)s to %(end)s") | format(start=holder.start, end=holder.end) }}</span>
         </li>

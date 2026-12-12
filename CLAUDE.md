@@ -103,6 +103,12 @@ carry `top`.
 The physical room directory is configured statically in the bot-config YAML as
 `floor_config`: a floor number -> comma-separated rooms (or a YAML list).
 Numeric rooms are Tops, everything else is a shared room ("Viertelsaal").
+A room entry may end in an emoji ("Waschküche 🧺"); `parse_floor_config()`
+splits it off into `BotConfig.room_emojis` (keyed by the plain name) so the
+name itself stays matchable, and `/rooms` plus the API show it next to the
+room; a room without one falls back to 🏠 (`ROOM_EMOJI_FALLBACK`). Only the
+last whitespace-separated token counts, and only when it is made of symbol
+codepoints — "WC 2. OG" and "Top 33" keep their names.
 Groups name the rooms they use in a "**Räume:** Viertelsaal, Viertelküche"
 section (keywords in `organisation.group_room_keywords`); `Group.update_from_page`
 stores them in `Group.rooms` (rebuilt on every parse, like the other lists).
@@ -119,20 +125,28 @@ get the new `address`/`top`/`rooms` columns from `_migrate_schema()`, and
 existing groups only fill `rooms` when their page is parsed again
 (`sync --update-all`).
 
+Groups also carry an emoji: `OCSCollectivePage.emoji` is copied into
+`Group.emoji` on every parse (the column has existed since the SQLite rewrite,
+so no migration is needed). It prefixes the group's node in the org chart and
+its heading in the group dialog, and appears on the group badges (member, role
+and room lists) through the optional `emoji` argument of the shared badge
+macros.
+
 ### External API
 
 `app/controllers/api.py` serves a read-only OpenAPI 3.1 API for other tools and
 `app/services/external_api.py` builds its three views from the same data: all
-active groups with their parent group, their primary Matrix room and current
+active groups with their emoji, parent group, primary Matrix room and current
 members (`/api/v1/groups`), all current members with their current groups
-(`/api/v1/members`), plus the room directory (`/api/v1/rooms`: every
-`floor_config` room with its floor, `kind` community/private, the residents of
-a Top and the active groups naming the room with their coordinators;
-`?kind=community` lists shared rooms only, e.g. for a cleaning app,
-`?kind=private` Tops only). `rooms_payload()` reuses `floor_rows()` from
-`app/services/rooms.py`, so it matches `/rooms`. Only the present is exposed —
-`Group.active_cached()` plus its parsed role fields; `GroupRole` and
-`MemberLeave` history is deliberately ignored, and retired groups are left out.
+(`/api/v1/members`, each group entry carrying its emoji), plus the room
+directory (`/api/v1/rooms`: every `floor_config` room with its `emoji`, floor,
+`kind` community/private, the residents of a Top and the active groups naming
+the room with their emoji and coordinators; `?kind=community` lists shared
+rooms only, e.g. for a cleaning app, `?kind=private` Tops only).
+`rooms_payload()` reuses `floor_rows()` from `app/services/rooms.py`, so it
+matches `/rooms`. Only the present is exposed — `Group.active_cached()` plus
+its parsed role fields; `GroupRole` and `MemberLeave` history is deliberately
+ignored, and retired groups are left out.
 `matrix_room` carries the alias of the room derived from the group name
 (`#ag-struktur:example.com`, via `matrix_rooms.room_alias()`), stays empty
 while Matrix is not configured, and never names one of the extra channels from

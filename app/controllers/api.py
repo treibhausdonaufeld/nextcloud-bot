@@ -30,8 +30,8 @@ from app.settings import _, settings
     tags=["External API"],
 )
 def api_groups(request: Request) -> JSONResponse:
-    """Current groups with their primary Matrix room and the role each member
-    holds right now."""
+    """Current groups with their emoji, their primary Matrix room and the role
+    each member holds right now."""
     return JSONResponse(groups_payload(), headers={"Cache-Control": "no-store"})
 
 
@@ -106,9 +106,10 @@ def openapi_spec() -> dict[str, Any]:
                     "tags": ["External API"],
                     "summary": _("List all groups with their current members"),
                     "description": _(
-                        "Every active group with its parent group, its primary "
-                        "Matrix room and the members that currently hold a role "
-                        "in it. Retired groups are not included."
+                        "Every active group with its emoji from the Collectives "
+                        "page, its parent group, its primary Matrix room and the "
+                        "members that currently hold a role in it. Retired groups "
+                        "are not included."
                     ),
                     "operationId": "list_external_groups",
                     "responses": {
@@ -125,8 +126,8 @@ def openapi_spec() -> dict[str, Any]:
                     "summary": _("List all members with their current groups"),
                     "description": _(
                         "Every current member with the groups and roles they hold "
-                        "right now. Members without a current group are included "
-                        "with an empty list."
+                        "right now, including each group's emoji. Members without "
+                        "a current group are included with an empty list."
                     ),
                     "operationId": "list_external_members",
                     "responses": {
@@ -145,10 +146,10 @@ def openapi_spec() -> dict[str, Any]:
                     ),
                     "description": _(
                         "Every room configured in the floor configuration with its "
-                        "floor, the members living there (Tops only) and the active "
-                        "groups that name the room on their page, with their "
-                        "coordinators as contact persons. Use kind=community to get "
-                        "the shared rooms only, e.g. for a cleaning schedule."
+                        "emoji, its floor, the members living there (Tops only) and "
+                        "the active groups that name the room on their page, with "
+                        "their coordinators as contact persons. Use kind=community "
+                        "to get the shared rooms only, e.g. for a cleaning schedule."
                     ),
                     "operationId": "list_external_rooms",
                     "parameters": [

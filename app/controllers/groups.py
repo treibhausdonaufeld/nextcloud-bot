@@ -17,7 +17,7 @@ from app.models import (
 )
 from app.models.base import format_date
 from app.models.group_role import ROLE_FIELDS, ROLES
-from app.services.rooms import room_anchor
+from app.services.rooms import room_anchor, room_emoji
 from app.settings import user_regex
 
 logger = logging.getLogger(__name__)
@@ -112,11 +112,16 @@ def build_group_graph(
     if not top_group:
         return [], []
 
+    def node_label(group: Group, count: int) -> str:
+        """Group node label, with the page's emoji in front when it has one."""
+        name = f"{group.abbreviated} ({count})"
+        return f"{group.emoji} {name}" if group.emoji else name
+
     if not limit_user or limit_user in top_group.all_members:
         nodes.append(
             {
                 "id": top_group.name,
-                "label": f"{top_group.abbreviated} ({len(top_group.all_members)})",
+                "label": node_label(top_group, len(top_group.all_members)),
                 "size": 60,
                 "color": "#2FA24E",
                 "shape": "box",
@@ -130,7 +135,7 @@ def build_group_graph(
             {
                 "id": g.name,
                 "shape": "box",
-                "label": f"{g.abbreviated} ({len(g.all_members)})",
+                "label": node_label(g, len(g.all_members)),
                 "size": 40,
                 "color": "#608FFD",
                 "level": 2,
@@ -155,7 +160,7 @@ def build_group_graph(
             nodes.append(
                 {
                     "id": subgroup.name,
-                    "label": f"{subgroup.abbreviated} ({len(subgroup.all_members)})",
+                    "label": node_label(subgroup, len(subgroup.all_members)),
                     "size": 20,
                     "color": "#993699",
                     "level": 3,
@@ -454,7 +459,11 @@ def group_detail(request: Request, node: str = "") -> Template:
             hue=group_hue(group.name),
             chat_channels=group_channel_links(group) if group.is_active else [],
             rooms=[
-                {"name": room, "anchor": room_anchor(room)}
+                {
+                    "name": room,
+                    "anchor": room_anchor(room),
+                    "emoji": room_emoji(room),
+                }
                 for room in (getattr(group, "rooms", None) or [])
             ],
             page_url=page.url if page else None,

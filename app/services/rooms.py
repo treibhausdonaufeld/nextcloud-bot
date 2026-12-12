@@ -18,12 +18,16 @@ from collections import defaultdict
 
 from app.models.group import Group
 from app.models.user import NCUser, NCUserList
-from app.services.config import bot_config
+from app.services.config import bot_config, room_emoji_key
 from app.services.matrix_rooms import channel_slug
 from app.settings import _
 from app.textnorm import plain_name
 
 TOP_PREFIX = "top "
+
+# Shown for any configured room without an emoji of its own ("Viertelsaal"
+# gets 🏠, a Top usually has its own one in `floor_config`).
+ROOM_EMOJI_FALLBACK = "🏠"
 
 
 def room_key(name: str) -> str:
@@ -49,6 +53,24 @@ def room_label(name: str) -> str:
     if key.isdigit():
         return f"Top {key}"
     return plain_name(name or "") or str(name or "")
+
+
+def room_emoji(name: str) -> str:
+    """The emoji configured for a room in `floor_config`, or 🏠 as fallback.
+
+    The emoji travels inside the room entry ("Waschküche 🧺") and is split
+    off into `BotConfig.room_emojis`. Lookups use the configured spelling, and
+    a leading "Top" is dropped as a fallback so a room a page names "Top 33"
+    still finds the emoji of the configured "33". A room without an emoji of
+    its own always shows 🏠, so every room card has an icon.
+    """
+    emojis = bot_config.room_emojis or {}
+    key = room_emoji_key(name)
+    if key in emojis:
+        return emojis[key]
+    if key.startswith(TOP_PREFIX):
+        return emojis.get(key[len(TOP_PREFIX) :].strip(), ROOM_EMOJI_FALLBACK)
+    return ROOM_EMOJI_FALLBACK
 
 
 def room_anchor(name: str) -> str:
@@ -142,6 +164,7 @@ def floor_rows(
                     "name": plain_name(raw) or str(raw),
                     "label": room_label(raw),
                     "anchor": room_anchor(raw),
+                    "emoji": room_emoji(raw),
                     "is_top": is_top,
                     "residents": people,
                     "groups": by_room.get(key, []),

@@ -92,6 +92,7 @@
                         "role-badge-on-leave" if member.on_leave else "",
                         (_('since %(date)s') | format(date=role.start) if role.start else "")
                           ~ (" · " ~ _('currently on leave') if member.on_leave else ""),
+                        role.emoji,
                       ) }}
                     {% endfor %}
                   </div>

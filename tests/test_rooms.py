@@ -7,7 +7,7 @@ import pytest
 from app.models.group import Group
 from app.models.user import NCUser, NCUserList, extract_top
 from app.services import rooms as rooms_service
-from app.services.config import BotConfig
+from app.services.config import BotConfig, split_room_emoji
 
 
 class TestTopFromAddress:
@@ -74,6 +74,45 @@ class TestFloorConfig:
             BotConfig(floor_config={"EG": "Viertelsaal"})
 
 
+class TestRoomEmojis:
+    def test_splits_a_trailing_emoji_off_the_room_name(self):
+        assert split_room_emoji("Viertelsaal 🗣️") == ("Viertelsaal", "🗣️")
+        assert split_room_emoji("WC 2. OG 🚻") == ("WC 2. OG", "🚻")
+
+    def test_plain_names_with_spaces_and_numbers_have_no_emoji(self):
+        assert split_room_emoji("WC 2. OG") == ("WC 2. OG", "")
+        assert split_room_emoji("Top 33") == ("Top 33", "")
+        assert split_room_emoji(0) == ("0", "")
+        assert split_room_emoji("") == ("", "")
+
+    def test_accepts_emoji_in_compact_and_list_forms(self):
+        config = BotConfig(
+            floor_config={
+                0: "Viertelsaal 🗣️, WC 🚻",
+                1: ["1 🏠", "Gästezimmer 🛏️"],
+            }
+        )
+
+        assert config.floor_config == {
+            0: ["Viertelsaal", "WC"],
+            1: ["1", "Gästezimmer"],
+        }
+        assert config.room_emojis == {
+            "viertelsaal": "🗣️",
+            "wc": "🚻",
+            "1": "🏠",
+            "gästezimmer": "🛏️",
+        }
+
+    def test_an_explicit_emoji_map_wins_over_the_inline_one(self):
+        config = BotConfig(
+            floor_config={0: "Viertelsaal 🗣️"},
+            room_emojis={"Viertelsaal": "🎤"},
+        )
+
+        assert config.room_emojis == {"viertelsaal": "🎤"}
+
+
 class TestRoomMatching:
     def test_room_key_ignores_case_and_a_top_prefix(self):
         assert rooms_service.room_key("ViertelSAAL") == "viertelsaal"
@@ -87,6 +126,18 @@ class TestRoomMatching:
     def test_the_same_room_gets_the_same_anchor_in_both_spellings(self):
         assert rooms_service.room_anchor("33") == rooms_service.room_anchor("Top 33")
 
+    def test_room_emoji_lookup_drops_a_top_prefix(self):
+        config = BotConfig(floor_config={3: "33 🏠"})
+        with patch.object(rooms_service, "bot_config", config):
+            assert rooms_service.room_emoji("Top 33") == "🏠"
+            assert rooms_service.room_emoji("33") == "🏠"
+
+    def test_rooms_without_an_emoji_fall_back_to_a_house(self):
+        config = BotConfig(floor_config={0: "Viertelsaal"})
+        with patch.object(rooms_service, "bot_config", config):
+            assert rooms_service.room_emoji("34") == "🏠"
+            assert rooms_service.room_emoji("Viertelsaal") == "🏠"
+
 
 class TestFloorRows:
     @pytest.fixture
@@ -94,8 +145,8 @@ class TestFloorRows:
         return BotConfig(
             floor_config={
                 -1: "Bewegungsraum",
-                0: "Viertelsaal",
-                3: "33, 34",
+                0: "Viertelsaal 🗣️",
+                3: "33 🏠, 34",
             }
         )
 
@@ -127,6 +178,7 @@ class TestFloorRows:
 
         top_33 = by_floor[3]["rooms"][0]
         assert top_33["label"] == "Top 33"
+        assert top_33["emoji"] == "🏠"
         assert [user.username for user in top_33["residents"]] == ["alice"]
         assert [group.name for group in top_33["groups"]] == [
             "AG Viertel",
@@ -135,7 +187,10 @@ class TestFloorRows:
 
         top_34 = by_floor[3]["rooms"][1]
         assert [user.username for user in top_34["residents"]] == ["bob"]
+        assert top_34["emoji"] == "🏠"
         assert top_34["groups"] == []
+
+        assert by_floor[0]["rooms"][0]["emoji"] == "🗣️"
 
     def test_named_rooms_have_no_residents(self, config, users, groups):
         NCUserList._cached_users = {user.username: user for user in users}

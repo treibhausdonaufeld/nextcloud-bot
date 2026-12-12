@@ -47,10 +47,9 @@
         <div class="room-grid">
           {% for room in floor.rooms %}
             <article class="room-card" id="{{ room.anchor }}">
-              <h3>{{ room.label }}</h3>
+              <h3>{% if room.emoji %}<span class="room-emoji" aria-hidden="true">{{ room.emoji }}</span> {% endif %}{{ room.label }}</h3>
 
               {% if room.is_top %}
-                <h4>{{ _("Residents") }}</h4>
                 {% if room.residents %}
                   <ul class="room-residents">
                     {% for resident in room.residents %}
@@ -70,11 +69,10 @@
 
               {% if not room.is_top %}
                 {# Tops are somebody's home, so they are not available to groups. #}
-                <h4>{{ _("Groups") }}</h4>
                 {% if room.groups %}
                   <ul class="room-groups">
                     {% for group in room.groups %}
-                      <li>{{ badges.group_link(group.name) }}</li>
+                      <li>{{ badges.group_link(group.name, emoji=group.emoji) }}</li>
                     {% endfor %}
                   </ul>
                 {% else %}

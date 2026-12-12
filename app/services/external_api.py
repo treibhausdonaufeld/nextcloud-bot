@@ -15,8 +15,8 @@ direction that suits it:
   without any current group).
 
 :func:`rooms_payload` additionally exposes the room directory (`floor_config`)
-with the residents of each Top and the groups responsible for each room, built
-from the same join as the `/rooms` page.
+with each room's emoji, the residents of each Top and the groups responsible
+for each room, built from the same join as the `/rooms` page.
 """
 
 from collections import defaultdict
@@ -60,6 +60,10 @@ class GroupMembership(BaseModel):
 
 class GroupWithMembers(BaseModel):
     name: str
+    emoji: str = Field(
+        default="",
+        description="Emoji of the group's Collectives page, or an empty string",
+    )
     parent_group: str | None = Field(
         default=None,
         description="Name of the parent group, or null for a top-level group",
@@ -80,6 +84,10 @@ class GroupsResponse(BaseModel):
 
 class MemberGroup(BaseModel):
     name: str
+    emoji: str = Field(
+        default="",
+        description="Emoji of the group's Collectives page, or an empty string",
+    )
     parent_group: str | None = Field(
         default=None,
         description="Name of the parent group, or null for a top-level group",
@@ -184,6 +192,7 @@ def groups_payload() -> dict[str, Any]:
         groups.append(
             {
                 "name": group.name,
+                "emoji": getattr(group, "emoji", "") or "",
                 "parent_group": group.parent_group or None,
                 "matrix_room": _primary_matrix_room(group),
                 "members": members,
@@ -209,6 +218,7 @@ def members_payload() -> dict[str, Any]:
             assignments[username].append(
                 {
                     "name": group.name,
+                    "emoji": getattr(group, "emoji", "") or "",
                     "parent_group": group.parent_group or None,
                     "role": role,
                 }
@@ -245,6 +255,10 @@ class Person(BaseModel):
 
 class ResponsibleGroup(BaseModel):
     name: str
+    emoji: str = Field(
+        default="",
+        description="Emoji of the group's Collectives page, or an empty string",
+    )
     parent_group: str | None = Field(
         default=None,
         description="Name of the parent group, or null for a top-level group",
@@ -257,6 +271,11 @@ class ResponsibleGroup(BaseModel):
 class Room(BaseModel):
     name: str = Field(description='Room name as configured ("33", "Viertelsaal")')
     label: str = Field(description='Display label ("Top 33", "Viertelsaal")')
+    emoji: str = Field(
+        default="",
+        description="Emoji configured for the room in `floor_config`, or 🏠 when "
+        "the room has none",
+    )
     floor: int = Field(description="Floor number from `floor_config`")
     kind: RoomKind = Field(
         description="`private` for a Top (a flat), `community` for a shared room"
@@ -301,6 +320,7 @@ def rooms_payload(kind: str = "all") -> dict[str, Any]:
                 {
                     "name": room["name"],
                     "label": room["label"],
+                    "emoji": room["emoji"],
                     "floor": floor["floor"],
                     "kind": "private" if room["is_top"] else "community",
                     "residents": [
@@ -309,6 +329,7 @@ def rooms_payload(kind: str = "all") -> dict[str, Any]:
                     "groups": [
                         {
                             "name": group.name,
+                            "emoji": getattr(group, "emoji", "") or "",
                             "parent_group": group.parent_group or None,
                             "coordination": [
                                 _person(user_list, username)

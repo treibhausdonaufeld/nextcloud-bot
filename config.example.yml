@@ -65,22 +65,26 @@ organisation:
 # Physical rooms of the housing project, grouped by floor. Numeric entries are
 # Top numbers: the part after the first "/" in a member's Nextcloud address,
 # e.g. "Simone-Veil-Gasse 7/33" -> Top 33. Everything else is a shared room.
-# The /rooms page lists every configured room, the members living in each Top
-# (from the address sync) and the groups that name the room in a "**Räume:**"
-# section on their page. Accepts a comma-separated string or a YAML list per
-# floor; keys must be floor numbers.
+# A room entry may end in an emoji ("Waschküche 🧺"); /rooms and the API show
+# it next to the room, and the name itself stays "Waschküche" (so the
+# "**Räume:**" sections on group pages still match). The emoji must be the
+# last whitespace-separated token; words and plain numbers are never taken
+# for one. Rooms without an emoji (like the numeric Tops below) show 🏠.
+# Accepts a comma-separated string or a YAML list per floor; keys must be
+# floor numbers.
 floor_config:
-  -1: Bewegungsraum, Waschküche, WC UG, Werkstatt
-  0: Viertelküche, Viertelsaal, WC EG, Foodcoop
-  1: 1,2,3,4,5,6,7,8
-  2: Gemeinschaftsküche, Kinderspielraum, 9,10,11,12, WC 2. OG
+  -1: Bewegungsraum 🏋️, Waschküche 🧺, WC UG 🚻, Werkstatt 🛠️, Jugendraum 🎮, Einlagerungsräume 📦, Fahrradkeller 🚲
+  0: Viertelküche 🍳, Viertelsaal 🗣️, WC EG 🚻, Foodcoop 🥕, Garten 🌱, Fahrradkäfig 🚲, Eingang 🚪, Stiegenhaus 🪜, Müllraum 🗑️, Lift 🛗, Gänge 🚶
+  1: 1,2,3,4,5,6,7,8,Gästezimmer 🛏️
+  2: Gemeinschaftsküche 🍲, Kinderspielraum 🧸, 9,10,11,12, WC 2. OG 🚻, Gemeinschaftsterrasse ☀️
   3: 13,14,15,16,17,18
   4: 19,20,21,22,23
   5: 24,25,26,27,28
   6: 29,30,31,32,33
   7: 34,35,36,37,38,39
   8: 40,41,42,43,44,45
-  9: 46,47,48,49,50, Sauna, Bibliothek, Ruheraum, WC 9. OG
+  9: 46,47,48,49,50, Sauna 🧖, Bibliothek 📚, Ruheraum 😴, Teeküche 🍵, WC 9. OG 🚻
+  10: Photovoltaik Anlage ⚡
 
 # Matrix space/room organisation. The bot creates/reconciles this tree on
 # every sync and CLI `sync-matrix` run. Spaces and rooms are public,

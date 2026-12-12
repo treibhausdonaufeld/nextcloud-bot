@@ -4,6 +4,7 @@ import logging
 import re
 import threading
 import time
+import unicodedata
 from datetime import timedelta
 from typing import Dict, List, Optional
 
@@ -11,8 +12,108 @@ import yaml
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.settings import settings
+from app.textnorm import plain_name
 
 logger = logging.getLogger(__name__)
+
+
+# Codepoint categories a token may be made of to count as an emoji: symbols
+# (🛋), modifier symbols (skin tones), combining marks (variation selectors)
+# and format characters (the zero-width joiner).
+_EMOJI_CATEGORIES = {"So", "Sk", "Mn", "Cf"}
+_EMOJI_MARKS = {"\ufe0f", "\u200d", "\u20e3"}  # VS16, ZWJ, combining keycap
+
+
+def _is_emoji_token(token: str) -> bool:
+    """Whether a whitespace-separated token is an emoji rather than a word.
+
+    Room names are German words or Top numbers, so a token that contains a
+    letter or a plain digit is never taken as the emoji. That keeps "WC 2. OG"
+    intact while accepting sequences like "🛠️", "👩‍💻" or "🏳️‍🌈".
+    """
+    if not token:
+        return False
+
+    has_symbol = False
+    for char in token:
+        if char in _EMOJI_MARKS:
+            continue
+        category = unicodedata.category(char)
+        if category == "So":
+            has_symbol = True
+        elif category not in _EMOJI_CATEGORIES:
+            return False
+    return has_symbol
+
+
+def split_room_emoji(entry: str) -> tuple[str, str]:
+    """Split a configured room entry into its name and its emoji.
+
+    The emoji is the trailing whitespace-separated token:
+    "Viertelsaal 🗣️" -> ("Viertelsaal", "🗣️"); a plain name simply has no
+    emoji. The name keeps its inner spaces ("WC 2. OG").
+    """
+    name = "" if entry is None else str(entry).strip()
+    if not name:
+        return "", ""
+    head, separator, token = name.rpartition(" ")
+    if separator and _is_emoji_token(token):
+        return head.strip(), token
+    return name, ""
+
+
+def room_emoji_key(name: str) -> str:
+    """Comparison key under which a configured room's emoji is stored.
+
+    Plain name and case only — unlike `rooms.room_key()` it does not fold
+    "Top 33" and "33" together, because the room directory looks the emoji up
+    with the very spelling (`floor_config`) it was parsed from.
+    """
+    return plain_name(name or "").strip().casefold()
+
+
+def _room_entries(value) -> list:
+    """The entries of one floor: comma string, YAML list, or a single value."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return value.split(",")
+    if isinstance(value, (list, tuple, set)):
+        return list(value)
+    return [value]
+
+
+def parse_floor_config(value) -> tuple[Dict[int, List[str]], Dict[str, str]]:
+    """Parse `floor_config` into floor -> room names plus room -> emoji.
+
+    Each room entry may carry a trailing emoji ("Waschküche 🧺"); it is kept
+    out of the room name so matching against group pages is unaffected.
+    """
+    if not value:
+        return {}, {}
+
+    if not isinstance(value, dict):
+        raise ValueError("floor_config must map floor numbers to room lists")
+
+    floors: Dict[int, List[str]] = {}
+    emojis: Dict[str, str] = {}
+    for floor, rooms in value.items():
+        try:
+            floor_number = int(str(floor).strip())
+        except (TypeError, ValueError):
+            raise ValueError(f"floor_config key {floor!r} is not a number")
+
+        names: List[str] = []
+        for raw in _room_entries(rooms):
+            name, emoji = split_room_emoji(raw)
+            if not name:
+                continue
+            names.append(name)
+            if emoji:
+                emojis[room_emoji_key(name)] = emoji
+        floors[floor_number] = names
+
+    return floors, emojis
 
 
 class OrganisationConfig(BaseModel):
@@ -558,8 +659,14 @@ class BotConfig(BaseModel):
     # e.g. "Simone-Veil-Gasse 7/33" -> "33"); anything else is a shared room
     # such as "Viertelsaal". Groups name the rooms they use on their page
     # ("**Räume:** Viertelsaal"), and /rooms builds the directory from this
-    # mapping plus those assignments.
+    # mapping plus those assignments. A room entry may end in an emoji
+    # ("Waschküche 🧺"), which is split off into `room_emojis`.
     floor_config: Dict[int, List[str]] = Field(default_factory=dict)
+
+    # Emoji per configured room, split off from `floor_config` entries and
+    # keyed by the plain room name. Filled by `split_room_emojis()`; rooms
+    # without one are simply missing and fall back to 🏠 in the room directory.
+    room_emojis: Dict[str, str] = Field(default_factory=dict)
 
     data: Dict = {}
 
@@ -569,6 +676,27 @@ class BotConfig(BaseModel):
             raise ValueError("sleep_minutes must be non-negative")
         return v
 
+    @model_validator(mode="before")
+    @classmethod
+    def split_room_emojis(cls, data):
+        """Move the emoji out of every `floor_config` room into `room_emojis`.
+
+        Runs before field validation, so `split_floor_rooms()` below only ever
+        sees plain names. An explicitly supplied `room_emojis` map wins over
+        the inline ones.
+        """
+        if not isinstance(data, dict) or data.get("floor_config") is None:
+            return data
+
+        floors, emojis = parse_floor_config(data["floor_config"])
+        emojis.update(
+            {
+                room_emoji_key(name): emoji
+                for name, emoji in (data.get("room_emojis") or {}).items()
+            }
+        )
+        return {**data, "floor_config": floors, "room_emojis": emojis}
+
     @field_validator("floor_config", mode="before")
     @classmethod
     def split_floor_rooms(cls, value):
@@ -577,33 +705,8 @@ class BotConfig(BaseModel):
         The compact comma-separated form is what the config page documents;
         lists work too, so a floor with no numeric Tops stays readable.
         """
-        if not value:
-            return {}
-
-        if not isinstance(value, dict):
-            raise ValueError("floor_config must map floor numbers to room lists")
-
-        parsed: Dict[int, List[str]] = {}
-        for floor, rooms in value.items():
-            try:
-                floor_number = int(str(floor).strip())
-            except (TypeError, ValueError):
-                raise ValueError(f"floor_config key {floor!r} is not a number")
-
-            if rooms is None:
-                entries: list = []
-            elif isinstance(rooms, str):
-                entries = rooms.split(",")
-            elif isinstance(rooms, (list, tuple, set)):
-                entries = list(rooms)
-            else:
-                entries = [rooms]
-
-            parsed[floor_number] = [
-                str(room).strip() for room in entries if str(room).strip()
-            ]
-
-        return parsed
+        floors, _ = parse_floor_config(value)
+        return floors
 
     @classmethod
     def load_config(cls) -> BotConfig:
