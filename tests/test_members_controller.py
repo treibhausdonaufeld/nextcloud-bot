@@ -1,6 +1,6 @@
 """Unit tests for the members overview and its detail views."""
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -402,3 +402,36 @@ class TestRoleHolders:
             current, _ = members_controller.role_holders("member")
 
         assert current[0]["displayname"] == "dave"
+
+
+class TestMemberDetail:
+    def test_the_dialog_shows_the_authentik_groups(self, users):
+        users["alice"].authentik_groups = ["Mitglieder", "Vorstand"]
+        request = Mock()
+        request.headers = {}
+        request.cookies = {}
+        request.url.path = "/members/user/alice"
+
+        with (
+            patch.object(members_controller, "member_history", return_value=([], [])),
+            patch.object(members_controller, "member_leaves", return_value=(None, [])),
+            patch.object(members_controller, "floor_for_top", return_value=None),
+        ):
+            template = members_controller.member_detail.fn(request, "alice")
+
+        assert template.context["authentik_groups"] == ["Mitglieder", "Vorstand"]
+
+    def test_a_user_without_authentik_data_has_an_empty_list(self, users):
+        request = Mock()
+        request.headers = {}
+        request.cookies = {}
+        request.url.path = "/members/user/bob"
+
+        with (
+            patch.object(members_controller, "member_history", return_value=([], [])),
+            patch.object(members_controller, "member_leaves", return_value=(None, [])),
+            patch.object(members_controller, "floor_for_top", return_value=None),
+        ):
+            template = members_controller.member_detail.fn(request, "bob")
+
+        assert template.context["authentik_groups"] == []

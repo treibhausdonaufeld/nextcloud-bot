@@ -28,6 +28,15 @@
     </dl>
   {% endif %}
 
+  {% if authentik_groups %}
+    <p class="meta member-authentik-groups">
+      <span>{{ _("Authentik groups") }}:</span>
+      {% for group in authentik_groups %}
+        <span class="authentik-group">{{ group }}</span>
+      {% endfor %}
+    </p>
+  {% endif %}
+
   {% if current_leave %}
     <p class="leave-notice">
       <span class="member-on-leave">{{ _("Karenz") }}</span>

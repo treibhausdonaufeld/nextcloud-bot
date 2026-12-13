@@ -151,6 +151,26 @@ def _authentik_groups(user_list: NCUserList, username: str) -> list[str]:
     return list(user.authentik_groups or []) if user else []
 
 
+def _association_usernames(user_list: NCUserList) -> set[str]:
+    """Enabled users that belong to the association, members or not.
+
+    That is everybody passing the member filter plus everyone in one of the
+    authentik groups the user sync loads from (`authentik_user_sync_groups`,
+    by default "Mitglieder" and "Minderjährige"). The latter is what puts
+    minors without a Nextcloud account into this view even though the
+    `/members` page deliberately lists full members only.
+    """
+    usernames = {user.username for user in user_list.get_member_users()}
+    sync_groups = set(NCUserList.authentik_sync_groups())
+    if sync_groups:
+        usernames |= {
+            user.username
+            for user in user_list.get_enabled_users()
+            if sync_groups.intersection(user.authentik_groups or [])
+        }
+    return usernames
+
+
 def _primary_matrix_room(group: Group) -> str:
     """Alias of the room named after the group, or "" when Matrix is unset.
 
@@ -213,18 +233,21 @@ def groups_payload() -> dict[str, Any]:
     return {"generated_at": _snapshot_time(), "groups": groups}
 
 
-def members_payload(authentik_groups: str = "") -> dict[str, Any]:
-    """All current members with the groups and roles they currently hold.
+def members_payload(authentik_group: str = "") -> dict[str, Any]:
+    """All association users with the groups and roles they currently hold.
 
-    Members without any group are included with an empty list, and so is
-    anybody who still appears on a current group page even if they are not in
-    the configured authentik member group (e.g. an external delegate) — the
-    two API views then always describe the same membership.
+    The list covers the member-filtered users plus everybody in the authentik
+    groups the user sync loads from, so minors who are deliberately not on
+    `/members` are included here. Members without any group are included with
+    an empty list, and so is anybody who still appears on a current group page
+    even if they are not in the configured authentik member group (e.g. an
+    external delegate) — the two API views then always describe the same
+    membership.
 
-    `authentik_groups` restricts the list to users who belong to that authentik
-    group, e.g. ``Mitglieder`` to leave out minors who are only in
-    ``Minderjährige``. Matching is case-insensitive; an unknown group yields an
-    empty list.
+    `authentik_group` restricts the list to users who belong to that authentik
+    group, e.g. ``Mitglieder`` for full members only or ``Minderjährige`` for
+    the minors. Matching is case-insensitive; an unknown group yields an empty
+    list.
     """
     user_list = NCUserList()
     assignments: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -240,9 +263,8 @@ def members_payload(authentik_groups: str = "") -> dict[str, Any]:
                 }
             )
 
-    current_members = {user.username for user in user_list.get_member_users()}
-    usernames = current_members | set(assignments)
-    wanted_group = (authentik_groups or "").strip().casefold()
+    usernames = _association_usernames(user_list) | set(assignments)
+    wanted_group = (authentik_group or "").strip().casefold()
 
     rows: list[dict[str, Any]] = []
     for username in usernames:

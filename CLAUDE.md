@@ -97,9 +97,15 @@ so "Simone-Veil-Gasse 7/33, 1210 Wien" becomes "33"). The address is filled by
 `update_from_nextcloud()`, together with the profile `phone` (and `email`), and
 falls back to the `address` attribute in authentik when Nextcloud has none;
 `/members` shows a Top column, a Top filter and the member dialog shows the
-Top, its configured floor and the contact details (full address, phone as a
-`tel:` link, email as a `mailto:` link). Both external API views
-carry `top`.
+Top, its configured floor, the contact details (full address, phone as a
+`tel:` link, email as a `mailto:` link) and the person's authentik groups.
+Both external API views carry `top`.
+
+Residents of a Top on `/rooms` are every _active_ user with an address, not
+only members (`floor_rows()` uses `get_enabled_users()`), so people who are
+deliberately not on `/members` — minors from the authentik `Minderjährige`
+group — still appear in their flat and stay clickable into the same member
+dialog.
 
 The physical room directory is configured statically in the bot-config YAML as
 `floor_config`: a floor number -> comma-separated rooms (or a YAML list).
@@ -138,11 +144,12 @@ macros.
 `app/controllers/api.py` serves a read-only OpenAPI 3.1 API for other tools and
 `app/services/external_api.py` builds its three views from the same data: all
 active groups with their emoji, parent group, primary Matrix room and current
-members (`/api/v1/groups`), all current members with their current groups
-(`/api/v1/members`, each group entry carrying its emoji and each member their
-`authentik_groups`; `?authentik_groups=Mitglieder` keeps only users who belong
-to that authentik group, case-insensitively, so minors who are only in
-`Minderjährige` drop out), plus the room
+members (`/api/v1/groups`), all association users with their current groups
+(`/api/v1/members`: the member-filtered users plus everybody in the groups the
+user sync loads, so minors are included; each group entry carries its emoji
+and each member their `authentik_groups`. `?authentik_group=Mitglieder` keeps
+only users in that authentik group, case-insensitively — `Minderjährige` lists
+the minors, `authentik_groups` is accepted as an alias), plus the room
 directory (`/api/v1/rooms`: every `floor_config` room with its `emoji`, floor,
 `kind` community/private, the residents of a Top and the active groups naming
 the room with their emoji and coordinators; `?kind=community` lists shared

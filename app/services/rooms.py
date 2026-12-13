@@ -7,9 +7,11 @@ room such as "Viertelsaal".
 
 Group pages name the rooms they use in a "**Räume:**" section; parsing stores
 them on `Group.rooms`. This module joins both sides: floors -> rooms, with the
-members living in each Top and the groups using each room. It deliberately
-does not touch the database itself, so the page and any future API share the
-same view.
+people living in each Top and the groups using each room. Residents are every
+active user with an address, so people who are not on /members (e.g. minors
+from the authentik "Minderjährige" group) are still listed in their Top. It
+deliberately does not touch the database itself, so the page and any future
+API share the same view.
 """
 
 from __future__ import annotations
@@ -131,7 +133,10 @@ def floor_rows(
         return []
 
     residents: dict[str, list[NCUser]] = defaultdict(list)
-    for user in NCUserList().get_member_users():
+    # Everybody the bot knows and who is still active, not only "members":
+    # residents are a property of the building, and minors (who live here but
+    # are deliberately not listed on /members) must show up in their Top.
+    for user in NCUserList().get_enabled_users():
         key = room_key(user.top)
         if key:
             residents[key].append(user)

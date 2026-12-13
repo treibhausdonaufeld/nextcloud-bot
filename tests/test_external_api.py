@@ -86,6 +86,13 @@ def data(active_groups, retired_group):
         # (used by the authentik_groups field/filter) cannot hide users and
         # the tests stay independent of the deployment's .env.
         patch.object(NCUserList, "member_filter_configured", return_value=False),
+        # Without this the lookup would go to the (unreachable) bot-config
+        # page; the groups are the documented defaults.
+        patch.object(
+            NCUserList,
+            "authentik_sync_groups",
+            return_value=["Mitglieder", "Minderjährige"],
+        ),
     ):
         yield
 
@@ -282,6 +289,19 @@ class TestMembersPayload:
         assert members["bob"]["authentik_groups"] == ["Mitglieder", "Vorstand"]
         assert members["carol"]["authentik_groups"] == []
 
+    def test_minors_are_listed_even_when_the_member_filter_excludes_them(self):
+        # /members shows full members only, but the API also lists everybody
+        # from the groups the user sync loads (e.g. Minderjährige).
+        only_members = [
+            NCUserList._cached_users[name] for name in ("alice", "bob", "erin")
+        ]
+        with patch.object(NCUserList, "get_member_users", return_value=only_members):
+            rows = api_controller.members_payload()["members"]
+
+        usernames = {row["username"] for row in rows}
+        assert "dave" in usernames
+        assert "carol" not in usernames
+
     def test_authentik_group_filter_keeps_only_that_group(self):
         members = api_controller.members_payload("Mitglieder")["members"]
 
@@ -331,7 +351,7 @@ class TestHandlers:
 
     def test_members_endpoint_applies_the_authentik_group_filter(self):
         response = api_controller.api_members.fn(
-            request_with(), authentik_groups="Mitglieder"
+            request_with(), authentik_group="Mitglieder"
         )
         payload = json.loads(response.body)
 
@@ -343,11 +363,20 @@ class TestHandlers:
             "erin",
         }
 
+    def test_members_endpoint_accepts_the_plural_spelling_as_alias(self):
+        response = api_controller.api_members.fn(
+            request_with(), authentik_groups="Minderjährige"
+        )
+
+        assert [
+            member["username"] for member in json.loads(response.body)["members"]
+        ] == ["dave"]
+
     def test_openapi_document_describes_the_member_filter(self):
         spec = json.loads(api_controller.api_openapi.fn(request_with()).body)
         parameters = spec["paths"]["/api/v1/members"]["get"]["parameters"]
 
-        assert [parameter["name"] for parameter in parameters] == ["authentik_groups"]
+        assert [parameter["name"] for parameter in parameters] == ["authentik_group"]
         assert (
             "authentik_groups"
             in (spec["components"]["schemas"]["MemberWithGroups"]["properties"])

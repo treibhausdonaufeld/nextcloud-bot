@@ -345,6 +345,8 @@ def member_detail(request: Request, username: str) -> Template:
             address=(getattr(user, "address", "") if user else "") or "",
             phone=(getattr(user, "phone", "") if user else "") or "",
             email=(getattr(user, "email", "") if user else "") or "",
+            authentik_groups=(getattr(user, "authentik_groups", []) if user else [])
+            or [],
             current_roles=current,
             past_roles=past,
             current_leave=current_leave,

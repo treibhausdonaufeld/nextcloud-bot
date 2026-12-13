@@ -169,7 +169,7 @@ class TestFloorRows:
         with (
             patch.object(rooms_service, "bot_config", config),
             patch.object(Group, "active_cached", return_value=groups),
-            patch.object(NCUserList, "get_member_users", return_value=users),
+            patch.object(NCUserList, "get_enabled_users", return_value=users),
         ):
             floors = rooms_service.floor_rows()
 
@@ -197,7 +197,7 @@ class TestFloorRows:
         with (
             patch.object(rooms_service, "bot_config", config),
             patch.object(Group, "active_cached", return_value=groups),
-            patch.object(NCUserList, "get_member_users", return_value=users),
+            patch.object(NCUserList, "get_enabled_users", return_value=users),
         ):
             floors = rooms_service.floor_rows()
 
@@ -206,12 +206,33 @@ class TestFloorRows:
         assert shared["residents"] == []
         assert [group.name for group in shared["groups"]] == ["AG Viertel"]
 
+    def test_residents_are_not_limited_to_members(self, config, users, groups):
+        # A minor who lives in Top 33 is not a "member" (the members page
+        # filters them out) but is still a resident.
+        minor = NCUser(
+            username="mila",
+            displayname="Mila Beispiel",
+            top="33",
+            authentik_groups=["Minderjährige"],
+        )
+        NCUserList._cached_users = {user.username: user for user in users + [minor]}
+        with (
+            patch.object(rooms_service, "bot_config", config),
+            patch.object(Group, "active_cached", return_value=groups),
+            patch.object(NCUserList, "get_enabled_users", return_value=users + [minor]),
+            patch.object(NCUserList, "get_member_users", return_value=users),
+        ):
+            floors = rooms_service.floor_rows()
+
+        top_33 = next(floor for floor in floors if floor["floor"] == 3)["rooms"][0]
+        assert [user.username for user in top_33["residents"]] == ["alice", "mila"]
+
     def test_only_private_rooms(self, config, users, groups):
         NCUserList._cached_users = {user.username: user for user in users}
         with (
             patch.object(rooms_service, "bot_config", config),
             patch.object(Group, "active_cached", return_value=groups),
-            patch.object(NCUserList, "get_member_users", return_value=users),
+            patch.object(NCUserList, "get_enabled_users", return_value=users),
         ):
             floors = rooms_service.floor_rows(include_shared=False)
 
@@ -224,7 +245,7 @@ class TestFloorRows:
         with (
             patch.object(rooms_service, "bot_config", config),
             patch.object(Group, "active_cached", return_value=groups),
-            patch.object(NCUserList, "get_member_users", return_value=users),
+            patch.object(NCUserList, "get_enabled_users", return_value=users),
         ):
             floors = rooms_service.floor_rows(include_private=False)
 
@@ -237,7 +258,7 @@ class TestFloorRows:
         with (
             patch.object(rooms_service, "bot_config", config),
             patch.object(Group, "active_cached", return_value=groups),
-            patch.object(NCUserList, "get_member_users", return_value=users),
+            patch.object(NCUserList, "get_enabled_users", return_value=users),
         ):
             floors = rooms_service.floor_rows(
                 include_shared=False, include_private=False

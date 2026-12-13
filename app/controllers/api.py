@@ -40,14 +40,20 @@ def api_groups(request: Request) -> JSONResponse:
     summary="List all members with their current groups",
     tags=["External API"],
 )
-def api_members(request: Request, authentik_groups: str = "") -> JSONResponse:
-    """Current members with their groups and roles they hold right now.
+def api_members(
+    request: Request,
+    authentik_group: str = "",
+    authentik_groups: str = "",
+) -> JSONResponse:
+    """Association users with the groups and roles they hold right now.
 
-    `?authentik_groups=Mitglieder` keeps only users in that authentik group,
-    e.g. to leave out minors who are only in `Minderjährige`.
+    `?authentik_group=Mitglieder` keeps only users in that authentik group
+    (e.g. to list full members without minors); `Minderjährige` lists the
+    minors. `authentik_groups` is accepted as an alias for the parameter.
     """
     return JSONResponse(
-        members_payload(authentik_groups), headers={"Cache-Control": "no-store"}
+        members_payload(authentik_group or authentik_groups),
+        headers={"Cache-Control": "no-store"},
     )
 
 
@@ -131,22 +137,24 @@ def openapi_spec() -> dict[str, Any]:
                     "tags": ["External API"],
                     "summary": _("List all members with their current groups"),
                     "description": _(
-                        "Every current member with the groups and roles they hold "
-                        "right now, including each group's emoji and the member's "
-                        "authentik groups. Members without a current group are "
-                        "included with an empty list. Use authentik_groups=Mitglieder "
-                        "to list full members only, leaving out e.g. minors who are "
-                        "only in Minderjährige."
+                        "Every user who belongs to the association with the groups "
+                        "and roles they hold right now, including each group's emoji "
+                        "and the member's authentik groups. This also covers minors "
+                        "who are not listed on the members page. Users without a "
+                        "current group are included with an empty list. Use "
+                        "authentik_group=Mitglieder to list full members only, or "
+                        "authentik_group=Minderjährige for the minors."
                     ),
                     "operationId": "list_external_members",
                     "parameters": [
                         {
-                            "name": "authentik_groups",
+                            "name": "authentik_group",
                             "in": "query",
                             "required": False,
                             "description": _(
                                 "Only list users who belong to this authentik "
-                                "group (case-insensitive), e.g. Mitglieder"
+                                "group (case-insensitive), e.g. Mitglieder; "
+                                "authentik_groups works as an alias"
                             ),
                             "schema": {"type": "string"},
                         }
