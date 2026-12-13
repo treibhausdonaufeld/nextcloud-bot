@@ -61,3 +61,15 @@ def test_sentry_init_forwards_options(monkeypatch):
     assert captured["dsn"] == DSN
     assert captured["traces_sample_rate"] == settings_module.settings.sentry_sample_rate
     assert any(isinstance(i, LoggingIntegration) for i in captured["integrations"])
+
+
+def test_dsn_is_read_from_the_sentry_dsn_environment_variable(monkeypatch):
+    monkeypatch.setenv("SENTRY_DSN", DSN)
+
+    assert settings_module.Settings().sentry_dsn == DSN
+
+
+def test_unset_dsn_disables_sentry(monkeypatch):
+    monkeypatch.delenv("SENTRY_DSN", raising=False)
+
+    assert settings_module.Settings().sentry_dsn == ""

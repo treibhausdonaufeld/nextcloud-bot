@@ -15,6 +15,13 @@ services:
       - ALL
     environment:
       LOGLEVEL: ${LOGLEVEL:-INFO}
+      # Error/performance reporting. The DSN comes from the host environment
+      # (or a .env file next to this compose file); leave it unset to run
+      # without Sentry. SENTRY_SAMPLE_RATE traces that share of requests
+      # (1.0 = all), SENTRY_LOGS forwards ERROR log records with tracebacks.
+      SENTRY_DSN: '${SENTRY_DSN:-}'
+      SENTRY_SAMPLE_RATE: '${SENTRY_SAMPLE_RATE:-1.0}'
+      SENTRY_LOGS: '${SENTRY_LOGS:-true}'
       AUTH__PROVIDER_BASE_URL: 'https://auth.example.com'
       AUTH__AUTHENTIK_TOKEN: 'secretpassword'
       # authentik group whose members are listed on /members and offered in

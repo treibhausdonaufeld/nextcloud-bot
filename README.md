@@ -304,6 +304,22 @@ Both the import and a later `sync --update-all` are duplicate-safe: decisions
 are upserted by their `page_id` + title key, and re-parsing a protocol
 replaces its page's decisions instead of adding new ones.
 
+## Error reporting (Sentry)
+
+Sentry is optional and configured entirely through environment variables:
+
+- `SENTRY_DSN` — the project DSN; unset or empty disables Sentry
+- `SENTRY_SAMPLE_RATE` — share of transactions traced (default `1.0`)
+- `SENTRY_LOGS` — forward `ERROR` log records, including tracebacks, as
+  events (default `true`)
+
+`init_sentry()` runs as soon as `app.settings` is imported, so the web app and
+the background worker report to the same project; a failed worker iteration
+(`logger.exception` in `worker_loop`) arrives as an event through the logging
+integration. The DSN is read from the real environment only — a `.env` file is
+not loaded by the app itself, but `compose.prod.yml` passes `SENTRY_DSN`
+through from the host environment.
+
 ## Run tests
 
 - `uv run pytest`
