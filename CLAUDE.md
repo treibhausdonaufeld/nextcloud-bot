@@ -95,7 +95,11 @@ The `users` table stores the Nextcloud profile `address` and the **Top** parsed
 from it (`extract_top` in `app/models/user.py`: the part after the first `/`,
 so "Simone-Veil-Gasse 7/33, 1210 Wien" becomes "33"). The address is filled by
 `update_from_nextcloud()`, together with the profile `phone` (and `email`), and
-falls back to the `address` attribute in authentik when Nextcloud has none;
+falls back to the `address` attribute in authentik when Nextcloud has none.
+Incomplete profiles are tolerated: a freshly created account whose `email`
+(and address/phone/groups) is still `null` parses as an empty value, and a
+single failing user is logged and skipped instead of aborting the whole
+iteration (which would also skip the authentik sync and page parsing).
 `/members` shows a Top column, a Top filter and the member dialog shows the
 Top, its configured floor, the contact details (full address, phone as a
 `tel:` link, email as a `mailto:` link) and the person's authentik groups.

@@ -59,6 +59,23 @@ class OCSUser(BaseModel):
     language: str | None = None
     locale: str | None = None
 
+    @field_validator("email", "address", "phone", mode="before")
+    @classmethod
+    def none_to_empty_string(cls, v):
+        """A profile field that is not filled in yet comes back as null.
+
+        Nextcloud returns `"email": null` (and the same for address/phone) for
+        freshly created or not-yet-completed accounts, which used to abort the
+        whole user sync with a pydantic validation error.
+        """
+        return v if v is not None else ""
+
+    @field_validator("groups", "additional_mail", mode="before")
+    @classmethod
+    def none_to_empty_list(cls, v):
+        """Same for the list fields, which can be null instead of []."""
+        return v if v is not None else []
+
     @field_validator("quota", mode="before")
     @classmethod
     def convert_empty_list_to_none(cls, v):
@@ -243,10 +260,18 @@ class NCUserList:
         for username, user_data in nextcloud_users.items():
             if "id" in user_data:
                 user_data["nextcloud_id"] = user_data.pop("id")
-            ocs_user = OCSUser(**user_data)
-            user = NCUser.fetch_one(username=username) or NCUser(username=username)
-            user.apply_ocs(ocs_user)
-            user.store()
+            try:
+                ocs_user = OCSUser(**user_data)
+                user = NCUser.fetch_one(username=username) or NCUser(username=username)
+                user.apply_ocs(ocs_user)
+                user.store()
+            except Exception:
+                # One half-provisioned account (e.g. a null profile field or a
+                # transient write error) must not abort the whole iteration —
+                # that would also skip the authentik sync and page parsing.
+                # The next run retries this user.
+                logger.exception("Failed to sync user %s, skipping", username)
+                continue
             logger.debug("Saved user %s", username)
 
         # Mark users that no longer exist in Nextcloud as disabled — except
