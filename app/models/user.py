@@ -249,8 +249,22 @@ class NCUserList:
             user.store()
             logger.debug("Saved user %s", username)
 
-        # Mark users that no longer exist in Nextcloud as disabled
+        # Mark users that no longer exist in Nextcloud as disabled — except
+        # those loaded from authentik because of their group membership (e.g.
+        # minors without a Nextcloud account): they have no Nextcloud row at
+        # all, so keep them enabled while one of their stored groups still
+        # asks for it.
         users_to_disable = current_usernames - nextcloud_usernames
+        if settings.auth.authentik_base_url and settings.auth.authentik_token:
+            sync_groups = set(NCUserList.authentik_sync_groups())
+            if sync_groups:
+                users_to_disable = {
+                    username
+                    for username in users_to_disable
+                    if not sync_groups.intersection(
+                        self.users[username].authentik_groups or []
+                    )
+                }
         for username in users_to_disable:
             user = self.users[username]
             user.enabled = False
@@ -267,12 +281,17 @@ class NCUserList:
         self.update_from_authentik()
 
     def update_from_authentik(self) -> None:
-        """Store each user's authentik username and group memberships.
+        """Store each user's authentik username, groups and address.
 
         The Nextcloud username is the authentik uuid; chat DMs must be
         addressed to the authentik username (e.g. "fabian.helm") instead.
-        The group names come from the same payload and drive `is_member()`.
-        Fetches the authentik user list in bulk and updates changed rows.
+        The group names come from the same payload and drive `is_member()`,
+        and the user's `attributes.address` fills in an address Nextcloud does
+        not have. Fetches the authentik user list in bulk and updates changed
+        rows.
+
+        Users in one of the configured `authentik_sync_groups()` are loaded
+        even when Nextcloud does not know them (see `authentik_sync_groups`).
         """
         if not settings.auth.authentik_base_url or not settings.auth.authentik_token:
             logger.debug("authentik not configured, skipping username sync")
@@ -284,8 +303,7 @@ class NCUserList:
             "Accept": "application/json",
         }
 
-        uuid_to_username: Dict[str, str] = {}
-        uuid_to_groups: Dict[str, List[str]] = {}
+        authentik_users: Dict[str, dict] = {}
         page = 1
         while True:
             try:
@@ -303,18 +321,8 @@ class NCUserList:
             data = response.json()
             for result in data.get("results", []):
                 uuid = result.get("uuid")
-                username = result.get("username")
-                if uuid and username:
-                    uuid_to_username[uuid] = username
-                # `groups_obj` is only present when authentik serializes the
-                # full user; skip the key entirely rather than storing an
-                # empty list that would drop everyone out of the member list.
-                if uuid and "groups_obj" in result:
-                    uuid_to_groups[uuid] = sorted(
-                        group["name"]
-                        for group in result["groups_obj"]
-                        if group.get("name")
-                    )
+                if uuid:
+                    authentik_users[uuid] = result
 
             next_page = data.get("pagination", {}).get("next") or 0
             if next_page <= page:
@@ -323,23 +331,105 @@ class NCUserList:
 
         updated = 0
         for user in self.users.values():
-            changed = False
-
-            authentik_username = uuid_to_username.get(user.username, "")
-            if authentik_username and authentik_username != user.authentik_username:
-                user.authentik_username = authentik_username
-                changed = True
-
-            groups = uuid_to_groups.get(user.username)
-            if groups is not None and groups != list(user.authentik_groups):
-                user.authentik_groups = groups
-                changed = True
-
-            if changed:
+            data_for_user = authentik_users.get(user.username)
+            if data_for_user is None:
+                continue
+            if self._apply_authentik_data(user, data_for_user):
                 user.store()
                 updated += 1
         if updated:
             logger.info("Updated authentik data for %d users", updated)
+
+        # Users that only exist in authentik (e.g. minors without a Nextcloud
+        # account): load them when one of their groups asks for it. Resolve
+        # the configured groups lazily so the common case (nobody missing)
+        # never touches the bot-config page.
+        candidates = [
+            (uuid, data_for_user)
+            for uuid, data_for_user in authentik_users.items()
+            if uuid not in self.users
+            and data_for_user.get("is_active", True)
+            and ("groups_obj" in data_for_user)
+        ]
+        if not candidates:
+            return
+
+        sync_groups = set(self.authentik_sync_groups())
+        if not sync_groups:
+            return
+
+        created = 0
+        for uuid, data_for_user in candidates:
+            groups = self._authentik_group_names(data_for_user)
+            if not sync_groups.intersection(groups):
+                continue
+            user = NCUser(username=uuid, enabled=True)
+            self._apply_authentik_data(user, data_for_user)
+            user.store()
+            self.users[uuid] = user
+            created += 1
+        if created:
+            logger.info("Loaded %d users from authentik groups", created)
+
+    @staticmethod
+    def _authentik_group_names(data: dict) -> List[str]:
+        """Sorted group names from an authentik user payload."""
+        return sorted(
+            group["name"]
+            for group in (data.get("groups_obj") or [])
+            if isinstance(group, dict) and group.get("name")
+        )
+
+    @staticmethod
+    def _authentik_address(data: dict) -> str:
+        """The `address` custom attribute of an authentik user, or ""."""
+        attributes = data.get("attributes")
+        if not isinstance(attributes, dict):
+            return ""
+        address = attributes.get("address")
+        return str(address).strip() if address else ""
+
+    def _apply_authentik_data(self, user: NCUser, data: dict) -> bool:
+        """Apply an authentik user payload to `user`; return whether it changed.
+
+        Only missing values are filled: Nextcloud stays the source of truth
+        for everything it provides (name, mail, address), authentik fills the
+        gaps and always updates the username and group memberships.
+        """
+        changed = False
+
+        authentik_username = data.get("username") or ""
+        if authentik_username and authentik_username != user.authentik_username:
+            user.authentik_username = authentik_username
+            changed = True
+
+        # `groups_obj` is only present when authentik serializes the full
+        # user; skip the key entirely rather than storing an empty list that
+        # would drop everyone out of the member list.
+        if "groups_obj" in data:
+            groups = self._authentik_group_names(data)
+            if groups != list(user.authentik_groups):
+                user.authentik_groups = groups
+                changed = True
+
+        # Nextcloud has no address for this user (or no account at all): fall
+        # back to the custom `address` attribute maintained in authentik.
+        if not (user.address or "").strip():
+            address = self._authentik_address(data)
+            if address:
+                user.address = address
+                user.top = extract_top(address)
+                changed = True
+
+        if not user.displayname and data.get("name"):
+            user.displayname = data["name"]
+            changed = True
+
+        if not user.email and data.get("email"):
+            user.email = data["email"]
+            changed = True
+
+        return changed
 
     def mails_for_group(self, group_name: str) -> Set[str]:
         """
@@ -392,6 +482,7 @@ class NCUserList:
     # LazyBotConfig anyway, so resolving it once keeps membership checks from
     # touching the config page (and its retries) for every user.
     _required_groups_cache: ClassVar[tuple[object, List[str]] | None] = None
+    _sync_groups_cache: ClassVar[tuple[object, List[str]] | None] = None
 
     @classmethod
     def required_authentik_groups(cls) -> List[str]:
@@ -423,6 +514,37 @@ class NCUserList:
             names = [legacy] if legacy else []
 
         NCUserList._required_groups_cache = (source, list(names))
+        return list(names)
+
+    @classmethod
+    def authentik_sync_groups(cls) -> List[str]:
+        """Authentik groups whose members are loaded even without Nextcloud.
+
+        `organisation.authentik_user_sync_groups` on the bot-config page; the
+        defaults ("Mitglieder", "Minderjährige") load every member and minor,
+        including people who have no Nextcloud account. An explicitly empty
+        list loads Nextcloud users only.
+        """
+        source = bot_config
+        cached = NCUserList._sync_groups_cache
+        if cached is not None and cached[0] is source:
+            return list(cached[1])
+
+        try:
+            raw_groups = source.organisation.authentik_user_sync_groups
+            names = [
+                name.strip()
+                for name in raw_groups
+                if isinstance(name, str) and name.strip()
+            ]
+        except Exception:
+            # The config page is not reachable (yet): fall back to the
+            # documented defaults instead of loading nobody.
+            from app.services.config import OrganisationConfig
+
+            names = list(OrganisationConfig().authentik_user_sync_groups)
+
+        NCUserList._sync_groups_cache = (source, list(names))
         return list(names)
 
     @staticmethod

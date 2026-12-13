@@ -16,6 +16,13 @@ organisation:
   # everyone else is skipped, even when a wiki page still names them. Empty
   # falls back to AUTH__MEMBER_GROUP_NAME (default "Mitglieder").
   authentik_group_membership_required: [Mitglieder, Kinder]
+  # Authentik groups whose members are loaded into the bot's user list even
+  # when Nextcloud does not know them (e.g. minors who have no Nextcloud
+  # account yet). Their name, mail and the custom `address` attribute come
+  # from authentik; everybody outside these groups still has to exist in
+  # Nextcloud. Remove the key for the defaults (Mitglieder, Minderjährige) or
+  # set it to [] to load Nextcloud users only.
+  authentik_user_sync_groups: [Mitglieder, Minderjährige]
   # Keywords that introduce additional Matrix chat groups on a group page,
   # e.g. "Chat-Gruppen: Fragen an AG Struktur, Termine". Each name becomes a
   # public room next to the group's own one (#fragen-an-ag-struktur, ...).

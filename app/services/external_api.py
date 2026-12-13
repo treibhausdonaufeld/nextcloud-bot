@@ -103,6 +103,11 @@ class MemberWithGroups(BaseModel):
         default="",
         description="authentik username/handle, when known (falls back to an empty string)",
     )
+    authentik_groups: list[str] = Field(
+        default_factory=list,
+        description="Names of the authentik groups the user belongs to, e.g. "
+        '["Mitglieder"] or ["Mitglieder", "Vorstand"] (empty when unknown)',
+    )
     displayname: str = Field(
         description="Human readable name, falling back to the username"
     )
@@ -138,6 +143,12 @@ def _user_fields(user_list: NCUserList, username: str) -> dict[str, str]:
         "displayname": (user.displayname if user else "") or username,
         "top": (getattr(user, "top", "") if user else "") or "",
     }
+
+
+def _authentik_groups(user_list: NCUserList, username: str) -> list[str]:
+    """Names of the authentik groups the user belongs to (empty if unknown)."""
+    user = user_list.get_user_by_uid(username)
+    return list(user.authentik_groups or []) if user else []
 
 
 def _primary_matrix_room(group: Group) -> str:
@@ -202,13 +213,18 @@ def groups_payload() -> dict[str, Any]:
     return {"generated_at": _snapshot_time(), "groups": groups}
 
 
-def members_payload() -> dict[str, Any]:
+def members_payload(authentik_groups: str = "") -> dict[str, Any]:
     """All current members with the groups and roles they currently hold.
 
     Members without any group are included with an empty list, and so is
     anybody who still appears on a current group page even if they are not in
     the configured authentik member group (e.g. an external delegate) — the
     two API views then always describe the same membership.
+
+    `authentik_groups` restricts the list to users who belong to that authentik
+    group, e.g. ``Mitglieder`` to leave out minors who are only in
+    ``Minderjährige``. Matching is case-insensitive; an unknown group yields an
+    empty list.
     """
     user_list = NCUserList()
     assignments: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -226,15 +242,21 @@ def members_payload() -> dict[str, Any]:
 
     current_members = {user.username for user in user_list.get_member_users()}
     usernames = current_members | set(assignments)
+    wanted_group = (authentik_groups or "").strip().casefold()
 
     rows: list[dict[str, Any]] = []
     for username in usernames:
+        user_groups = _authentik_groups(user_list, username)
+        if wanted_group and wanted_group not in {
+            name.casefold() for name in user_groups
+        }:
+            continue
         user = _user_fields(user_list, username)
         groups = sorted(
             assignments.get(username, []),
             key=lambda entry: (entry["name"].casefold(), entry["name"]),
         )
-        rows.append({**user, "groups": groups})
+        rows.append({**user, "authentik_groups": user_groups, "groups": groups})
 
     rows.sort(key=lambda row: (row["displayname"].casefold(), row["username"]))
     return {"generated_at": _snapshot_time(), "members": rows}

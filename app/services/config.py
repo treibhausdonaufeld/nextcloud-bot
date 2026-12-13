@@ -124,6 +124,13 @@ class OrganisationConfig(BaseModel):
     # former member still named on a wiki page) is skipped. Empty falls back
     # to `AUTH__MEMBER_GROUP_NAME`, so existing deployments keep working.
     authentik_group_membership_required: List[str] = Field(default_factory=list)
+    # Names of the authentik groups whose members are loaded into the user
+    # list even when Nextcloud does not know them (e.g. minors who have no
+    # Nextcloud account yet). Everyone outside these groups still has to exist
+    # in Nextcloud. An empty list loads Nextcloud users only.
+    authentik_user_sync_groups: List[str] = Field(
+        default_factory=lambda: ["Mitglieder", "Minderjährige"]
+    )
     group_shortname_keywords: List[str] = Field(
         default_factory=lambda: ["schlagwörter", "kurznamen", "shortnames"]
     )

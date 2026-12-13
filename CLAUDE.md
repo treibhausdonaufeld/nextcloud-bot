@@ -83,7 +83,7 @@ Notifications reuse those rooms: `app/services/matrix_notify.py::send_matrix_mes
 
 Groups are retired by `retire_stale_groups()` (`app/services/collectives_parser.py`), which runs over all stored groups after the per-page parsing: a group whose `CollectivePage` row is gone (deleted in Nextcloud, see `delete_orphaned_pages`) or whose page sits below an archive page (`organisation.archive_page_names`, default `archiv`/`archive` — matched per path segment, so `Archiv 2024` counts but `Archivierung` does not) is marked inactive rather than deleted. `Group.retire()` sets `end_date` and closes the group's open roles; the row itself survives with the membership it had, so navigating to the group (from a past role, say) still answers who was in it and how long it existed. `Group.start_date` records the first sync that saw the page (the group dialog falls back to the oldest recorded role for groups stored before the lifecycle existed), and parsing the page again — e.g. after it was moved back out of the archive — clears `end_date` and revives the group. Everything describing the present therefore asks for the active groups only (`Group.fetch_active()` / `Group.active_cached()`: current roles on `/members`, the org chart, `find_in_text()` chat routing, Matrix room sync, the leave sweep and the role backfill), while `all_cached()`/`get_by_name()` still resolve retired ones by name — an active group of the same name wins. Because archiving a page archives its subpages, subgroups retire with their parent; the sweep walks every group instead of only the changed pages because moving a page does not touch its subpages' timestamps. For the same reason `store_pages` treats a changed path or title as a change (`_moved()`), otherwise subpages would keep their pre-move path. Retirement is dated by the sync that noticed it, not by the page timestamp, since moving or deleting a page in Nextcloud leaves the modification time untouched.
 
-Who counts as a member comes from authentik: `update_from_authentik()` stores each user's group names in `NCUser.authentik_groups`, and `NCUserList.is_member()` checks them against `settings.auth.member_group_name`. The overview and the group page's user picker list members only; the role history dialogs and the org chart still show everyone a group page names, so past roles of people who left the association stay visible. The filter switches itself off when the setting is empty, when authentik is not connected, or while no user has group data yet (i.e. before the first sync after the upgrade) — otherwise those cases would render an empty member list.
+Who counts as a member comes from authentik: `update_from_authentik()` stores each user's group names in `NCUser.authentik_groups`, and `NCUserList.is_member()` checks them against `organisation.authentik_group_membership_required` (falling back to `settings.auth.member_group_name`). The overview and the group page's user picker list members only; the role history dialogs and the org chart still show everyone a group page names, so past roles of people who left the association stay visible. The filter switches itself off when the setting is empty, when authentik is not connected, or while no user has group data yet (i.e. before the first sync after the upgrade) — otherwise those cases would render an empty member list. The same fetch also loads users that Nextcloud does not know at all — minors without an account, for example — when one of their authentik groups is listed in `organisation.authentik_user_sync_groups` (default `Mitglieder`, `Minderjährige`; `[]` loads Nextcloud users only); their display name, mail and custom `address` attribute come from authentik, and `update_from_nextcloud()` does not disable those rows. For every user Nextcloud has no `address` for, `update_from_authentik()` fills the address (and its Top) from authentik's `attributes.address`.
 
 ### Leave ("Karenz")
 
@@ -94,7 +94,8 @@ Being on leave is a property of the _person_, not of a single group: whoever is 
 The `users` table stores the Nextcloud profile `address` and the **Top** parsed
 from it (`extract_top` in `app/models/user.py`: the part after the first `/`,
 so "Simone-Veil-Gasse 7/33, 1210 Wien" becomes "33"). The address is filled by
-`update_from_nextcloud()`, together with the profile `phone` (and `email`);
+`update_from_nextcloud()`, together with the profile `phone` (and `email`), and
+falls back to the `address` attribute in authentik when Nextcloud has none;
 `/members` shows a Top column, a Top filter and the member dialog shows the
 Top, its configured floor and the contact details (full address, phone as a
 `tel:` link, email as a `mailto:` link). Both external API views
@@ -138,7 +139,10 @@ macros.
 `app/services/external_api.py` builds its three views from the same data: all
 active groups with their emoji, parent group, primary Matrix room and current
 members (`/api/v1/groups`), all current members with their current groups
-(`/api/v1/members`, each group entry carrying its emoji), plus the room
+(`/api/v1/members`, each group entry carrying its emoji and each member their
+`authentik_groups`; `?authentik_groups=Mitglieder` keeps only users who belong
+to that authentik group, case-insensitively, so minors who are only in
+`Minderjährige` drop out), plus the room
 directory (`/api/v1/rooms`: every `floor_config` room with its `emoji`, floor,
 `kind` community/private, the residents of a Top and the active groups naming
 the room with their emoji and coordinators; `?kind=community` lists shared

@@ -40,9 +40,15 @@ def api_groups(request: Request) -> JSONResponse:
     summary="List all members with their current groups",
     tags=["External API"],
 )
-def api_members(request: Request) -> JSONResponse:
-    """Current members with the groups and roles they hold right now."""
-    return JSONResponse(members_payload(), headers={"Cache-Control": "no-store"})
+def api_members(request: Request, authentik_groups: str = "") -> JSONResponse:
+    """Current members with their groups and roles they hold right now.
+
+    `?authentik_groups=Mitglieder` keeps only users in that authentik group,
+    e.g. to leave out minors who are only in `Minderjährige`.
+    """
+    return JSONResponse(
+        members_payload(authentik_groups), headers={"Cache-Control": "no-store"}
+    )
 
 
 @get(
@@ -126,10 +132,25 @@ def openapi_spec() -> dict[str, Any]:
                     "summary": _("List all members with their current groups"),
                     "description": _(
                         "Every current member with the groups and roles they hold "
-                        "right now, including each group's emoji. Members without "
-                        "a current group are included with an empty list."
+                        "right now, including each group's emoji and the member's "
+                        "authentik groups. Members without a current group are "
+                        "included with an empty list. Use authentik_groups=Mitglieder "
+                        "to list full members only, leaving out e.g. minors who are "
+                        "only in Minderjährige."
                     ),
                     "operationId": "list_external_members",
+                    "parameters": [
+                        {
+                            "name": "authentik_groups",
+                            "in": "query",
+                            "required": False,
+                            "description": _(
+                                "Only list users who belong to this authentik "
+                                "group (case-insensitive), e.g. Mitglieder"
+                            ),
+                            "schema": {"type": "string"},
+                        }
+                    ],
                     "responses": {
                         "200": {
                             "description": _("Current members and their groups"),
