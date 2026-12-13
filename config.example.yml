@@ -12,10 +12,13 @@ nextcloud:
 
 organisation:
   # Authentik groups that decide who counts as a member. Anyone in one of
-  # these groups may be invited to Matrix rooms and is listed on /members;
-  # everyone else is skipped, even when a wiki page still names them. Empty
-  # falls back to AUTH__MEMBER_GROUP_NAME (default "Mitglieder").
-  authentik_group_membership_required: [Mitglieder, Kinder]
+  # these groups may be invited to Matrix rooms and is listed on /members and
+  # on /rooms as a resident; everyone else is skipped, even when a wiki page
+  # still names them. Names must match authentik exactly — a group that no
+  # longer exists there (e.g. a renamed "Kinder") silently filters its users
+  # out everywhere. Empty falls back to AUTH__MEMBER_GROUP_NAME (default
+  # "Mitglieder").
+  authentik_group_membership_required: [Mitglieder, Minderjährige]
   # Authentik groups whose members are loaded into the bot's user list even
   # when Nextcloud does not know them (e.g. minors who have no Nextcloud
   # account yet). Their name, mail and the custom `address` attribute come
