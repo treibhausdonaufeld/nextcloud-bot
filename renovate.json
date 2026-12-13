@@ -1,0 +1,26 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "group:all"],
+  "timezone": "Europe/Vienna",
+  "schedule": ["before 6am"],
+  "prConcurrentLimit": 1,
+  "prHourlyLimit": 0,
+  "separateMajorMinor": false,
+  "separateMultipleMajor": false,
+  "lockFileMaintenance": {
+    "description": "Lock file maintenance can never join a grouped PR, so it is off to keep exactly one update PR. uv.lock is still refreshed with every dependency bump.",
+    "enabled": false
+  },
+  "vulnerabilityAlerts": {
+    "description": "Security alerts open their own PRs by design; vulnerable packages are still picked up by the regular (grouped) update run.",
+    "enabled": false
+  },
+  "packageRules": [
+    {
+      "description": "Everything Renovate finds - Python deps, uv.lock, GitHub Actions, Docker base images - goes into this one branch/PR and stays there on later runs.",
+      "groupName": "all dependencies",
+      "groupSlug": "all",
+      "matchPackageNames": ["*"]
+    }
+  ]
+}

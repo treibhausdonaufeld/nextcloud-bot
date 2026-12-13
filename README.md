@@ -317,3 +317,16 @@ replaces its page's decisions instead of adding new ones.
 ## Upgrade packages
 
 `uv sync -U`
+
+## Dependency updates (Renovate)
+
+`.github/workflows/renovate.yml` runs [Renovate](https://docs.renovatebot.com/)
+daily and on demand; `renovate.json` groups **all** updates (Python/uv,
+GitHub Actions and Docker images) into one branch and PR, which is kept open
+and only grows until it is merged.
+
+Setup: add a repository secret `RENOVATE_TOKEN` (classic PAT with `repo`
+scope) so the update PR triggers the normal CI. Without it the workflow falls
+back to `GITHUB_TOKEN`, but then GitHub will not run workflows for the PRs it
+opens unless "Allow GitHub Actions to create and approve pull requests" is
+enabled.

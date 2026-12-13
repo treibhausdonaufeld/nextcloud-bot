@@ -60,6 +60,11 @@ jobs:
           uv run pytest
 
   build:
+    # Only build and push an image once the code is linted and all tests
+    # pass. A skipped job is the normal case here: GitHub marks `build` as
+    # skipped (rather than failed) when `linter` or `test` fails, so nothing
+    # is pushed to the registry for a broken commit.
+    needs: [linter, test]
     runs-on: ubuntu-latest
     permissions:
       contents: read

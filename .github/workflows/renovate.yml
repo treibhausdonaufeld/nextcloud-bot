@@ -1,0 +1,49 @@
+name: Renovate
+
+# Checks for new dependency versions and keeps a single update PR open.
+# renovate.json (`group:all`) puts every update - Python packages and uv.lock,
+# GitHub Actions, Docker base images - onto one branch/PR and keeps adding to
+# it, so there is never more than one open update PR.
+
+on:
+  schedule:
+    # Daily at 04:00 UTC. Renovate's own "before 6am" schedule (Europe/Vienna)
+    # still applies inside the run.
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    # Run right away when the Renovate setup itself changes.
+    paths:
+      - renovate.json
+      - .github/workflows/renovate.yml
+
+# Never let two Renovate runs race for the same branch.
+concurrency:
+  group: renovate
+
+permissions:
+  contents: write
+  pull-requests: write
+  # Renovate maintains a Dependency Dashboard issue.
+  issues: write
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Self-hosted Renovate
+        uses: renovatebot/github-action@v48.0.2
+        with:
+          # A PAT (secret RENOVATE_TOKEN, classic scope `repo`) is preferred:
+          # PRs opened with the built-in GITHUB_TOKEN do not trigger the
+          # build/test workflows, so no CI would run on update PRs. When only
+          # GITHUB_TOKEN is available, enable "Allow GitHub Actions to create
+          # and approve pull requests" in the repository settings too.
+          token: ${{ secrets.RENOVATE_TOKEN || secrets.GITHUB_TOKEN }}
+        env:
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          LOG_LEVEL: info
