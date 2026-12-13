@@ -58,9 +58,20 @@ def _response(results):
 
 
 def _sync(user_list, results):
-    with patch("app.models.user.requests.get", return_value=_response(results)):
-        with patch.object(NCUser, "store") as store:
-            user_list.update_from_authentik()
+    """Run the authentik sync with a fake API and the connection configured.
+
+    The settings are patched here rather than relying on the ambient
+    environment: a deployment repository's `.env` may offer an authentik
+    connection locally while CI has none, which would make the sync return
+    early.
+    """
+    with (
+        patch.object(settings.auth, "authentik_base_url", AUTHENTIK_URL),
+        patch.object(settings.auth, "authentik_token", "token"),
+        patch("app.models.user.requests.get", return_value=_response(results)),
+        patch.object(NCUser, "store") as store,
+    ):
+        user_list.update_from_authentik()
     return store
 
 
