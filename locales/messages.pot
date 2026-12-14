@@ -155,15 +155,6 @@ msgid ""
 "your time!). Thank you!"
 msgstr ""
 
-#, python-brace-format
-msgid ""
-"Hello {displayname},\n"
-"\n"
-"The protocol [{protocol}]({url}) looks great! Thank you for the careful "
-"work.\n"
-"\n"
-msgstr ""
-
 msgid "Date: "
 msgstr ""
 
@@ -186,10 +177,6 @@ msgid "Objections"
 msgstr ""
 
 msgid "Valid until"
-msgstr ""
-
-#, python-brace-format
-msgid "Please manually a post in the channel #{protocols}"
 msgstr ""
 
 #, python-format

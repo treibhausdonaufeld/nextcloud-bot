@@ -367,7 +367,11 @@ class Protocol(BaseDBModel):
         return decision
 
     def notify_updated(self, decisions: List[Decision]) -> None:
-        """Notify the protocol person on the user who last updated the page"""
+        """Tell the protocol person what is missing from the protocol.
+
+        A protocol that passes all checks stays silent: the person who wrote it
+        only hears from the bot when there is something to fix.
+        """
         page = self.page
         username = (
             self.protocol_by[0]
@@ -410,27 +414,24 @@ class Protocol(BaseDBModel):
         # Nextcloud uid — address the DM accordingly.
         chat_handle = user_list.chat_username(username) if username else username
 
-        if corrections:
-            message = _(
-                "Hello {displayname},\n\n"
-                "The protocol [{protocol}]({url}) looks generally fine, but there are some issues:\n\n- {issues}\n\n"
-                "Please fix them when you edit the protocol the next time (no hurry, take your time!). Thank you!"
-            ).format(
-                displayname=displayname,
-                protocol=str(self),
-                url=(page.url if page else ""),
-                issues="\n- ".join(corrections),
+        if not corrections:
+            # everything is in place — no praise message, no reminder
+            logger.debug(
+                "Protocol page %s passes all checks, not notifying anyone",
+                self.page_id,
             )
-        else:
-            # generate a message to the user to praise how well the document is written
-            message = _(
-                "Hello {displayname},\n\n"
-                "The protocol [{protocol}]({url}) looks great! Thank you for the careful work.\n\n"
-            ).format(
-                displayname=displayname,
-                protocol=str(self),
-                url=(page.url if page else ""),
-            )
+            return
+
+        message = _(
+            "Hello {displayname},\n\n"
+            "The protocol [{protocol}]({url}) looks generally fine, but there are some issues:\n\n- {issues}\n\n"
+            "Please fix them when you edit the protocol the next time (no hurry, take your time!). Thank you!"
+        ).format(
+            displayname=displayname,
+            protocol=str(self),
+            url=(page.url if page else ""),
+            issues="\n- ".join(corrections),
+        )
 
         message += "\n---\n\n"
         message += _("Date: ") + self.date + "\n"
@@ -468,12 +469,6 @@ class Protocol(BaseDBModel):
                 message += "\n"
 
         send_message(text=message, channel=f"@{chat_handle}")
-
-        if not corrections:
-            text = _("Please manually a post in the channel #{protocols}").format(
-                protocols=bot_config.organisation.protocol_channel_name
-            )
-            send_message(text=text, channel=f"@{chat_handle}")
 
     def update_from_page(self) -> None:
         """

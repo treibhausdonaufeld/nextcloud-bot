@@ -7,6 +7,7 @@ import pytest
 from app.models.protocol import Protocol
 from app.models.user import NCUser, NCUserList
 from app.services.config import OrganisationConfig
+from app.settings import _
 
 
 @pytest.fixture
@@ -96,7 +97,22 @@ class TestChatUsernames:
 
 
 class TestNotificationUsesDisplayNames:
-    def test_notify_updated_sends_names_instead_of_ids(self, mock_bot_config):
+    def _protocol(self) -> Protocol:
+        protocol = Protocol(page_id=1, date="2026-06-19")
+        protocol.moderated_by = ["uid-mod"]
+        protocol.protocol_by = ["uid-prot"]
+        protocol.participants = ["uid-part"]
+        return protocol
+
+    def _page(self, content: str = "some protocol content") -> Mock:
+        page = Mock()
+        page.title = "2026-06-19 Test Group"
+        page.content = content
+        page.last_user_id = "uid-last"
+        page.url = "https://cloud.example.org/protocol"
+        return page
+
+    def _users(self) -> None:
         NCUserList._cached_users = {
             "uid-mod": _user("uid-mod", "Anna Musterfrau"),
             "uid-prot": _user(
@@ -106,16 +122,32 @@ class TestNotificationUsesDisplayNames:
             "uid-last": _user("uid-last", "Doris Dritte"),
         }
 
-        protocol = Protocol(page_id=1, date="2026-06-19")
-        protocol.moderated_by = ["uid-mod"]
-        protocol.protocol_by = ["uid-prot"]
-        protocol.participants = ["uid-part"]
+    def test_complete_protocol_stays_silent(self, mock_bot_config):
+        """A protocol without issues sends no message at all."""
+        self._users()
+        protocol = self._protocol()
+        page = self._page()
 
-        page = Mock()
-        page.title = "2026-06-19 Test Group"
-        page.content = "some protocol content"
-        page.last_user_id = "uid-last"
-        page.url = "https://cloud.example.org/protocol"
+        sent = []
+        with (
+            patch("app.models.protocol.bot_config", mock_bot_config),
+            patch.object(Protocol, "page", property(lambda self: page)),
+            patch.object(Protocol, "is_valid_protocol_title", return_value=True),
+            patch(
+                "app.models.protocol.send_message",
+                side_effect=lambda text, channel: sent.append((text, channel)),
+            ),
+        ):
+            protocol.notify_updated([])
+
+        assert sent == []
+
+    def test_notify_updated_sends_names_instead_of_ids(self, mock_bot_config):
+        self._users()
+
+        protocol = self._protocol()
+        # the leftover template section is the one issue worth reporting
+        page = self._page("some protocol content\n# Vorlagen\n")
 
         sent = []
         with (
@@ -131,6 +163,7 @@ class TestNotificationUsesDisplayNames:
 
         assert sent
         message, channel = sent[0]
+        assert "Vorlagen" in message
         for name in ("Anna Musterfrau", "Bob Beispiel", "Carla Chaos", "Doris Dritte"):
             assert name in message
         # the raw user ids must not appear anywhere in the message text
@@ -139,3 +172,27 @@ class TestNotificationUsesDisplayNames:
         # the DM is addressed to the authentik username, not the uid
         assert channel == "@bob.beispiel"
         assert all(c == "@bob.beispiel" for _msg, c in sent)
+
+    def test_missing_participants_are_reported(self, mock_bot_config):
+        self._users()
+
+        protocol = self._protocol()
+        protocol.participants = []
+        page = self._page()
+
+        sent = []
+        with (
+            patch("app.models.protocol.bot_config", mock_bot_config),
+            patch.object(Protocol, "page", property(lambda self: page)),
+            patch.object(Protocol, "is_valid_protocol_title", return_value=True),
+            patch(
+                "app.models.protocol.send_message",
+                side_effect=lambda text, channel: sent.append((text, channel)),
+            ),
+        ):
+            protocol.notify_updated([])
+
+        assert sent
+        message, channel = sent[0]
+        assert _("No participants listed") in message
+        assert channel == "@bob.beispiel"

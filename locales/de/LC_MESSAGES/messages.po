@@ -188,20 +188,6 @@ msgstr ""
 "Bitte behebe diese bei der nächsten Bearbeitung des Protokolls (kein Stress, "
 "nimm dir Zeit!). Danke!"
 
-#, python-brace-format
-msgid ""
-"Hello {displayname},\n"
-"\n"
-"The protocol [{protocol}]({url}) looks great! Thank you for the careful "
-"work.\n"
-"\n"
-msgstr ""
-"Hallo {displayname},\n"
-"\n"
-"Das Protokoll [{protocol}]({url}) sieht großartig aus! Vielen Dank für die "
-"sorgfältige Arbeit.\n"
-"\n"
-
 msgid "Date: "
 msgstr "Datum: "
 
@@ -225,10 +211,6 @@ msgstr "Einwände"
 
 msgid "Valid until"
 msgstr "Gültig bis"
-
-#, python-brace-format
-msgid "Please manually a post in the channel #{protocols}"
-msgstr "Bitte erstelle manuell einen Beitrag im Kanal #{protocols}"
 
 #, python-format
 msgid "Floor %(floor)s"
