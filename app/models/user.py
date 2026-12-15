@@ -134,9 +134,16 @@ class NCUser(BaseDBModel):
         """Human readable Top ("Top 33"), or an empty string."""
         return f"Top {self.top}" if self.top else ""
 
-    def apply_ocs(self, ocs: OCSUser) -> None:
+    def apply_ocs(self, ocs: OCSUser, keep_displayname: bool = False) -> None:
+        """Copy the Nextcloud profile onto this user.
+
+        With `keep_displayname` a stored name is left alone: authentik is
+        the source of truth for full names, and overwriting it here would
+        only flip the row back and forth until the authentik sync ran.
+        """
         self.email = ocs.email or ""
-        self.displayname = ocs.displayname or ""
+        if not (keep_displayname and self.displayname):
+            self.displayname = ocs.displayname or ""
         self.address = ocs.address or ""
         self.top = extract_top(self.address)
         self.phone = ocs.phone or ""
@@ -256,6 +263,12 @@ class NCUserList:
         # Get current users from the database
         current_usernames = {u.username for u in self.get_enabled_users()}
 
+        # Full names come from authentik (see `_apply_authentik_data`); keep a
+        # name it already set instead of resetting it to Nextcloud's.
+        authentik_enabled = bool(
+            settings.auth.authentik_base_url and settings.auth.authentik_token
+        )
+
         # Save/update users from Nextcloud
         for username, user_data in nextcloud_users.items():
             if "id" in user_data:
@@ -263,7 +276,11 @@ class NCUserList:
             try:
                 ocs_user = OCSUser(**user_data)
                 user = NCUser.fetch_one(username=username) or NCUser(username=username)
-                user.apply_ocs(ocs_user)
+                user.apply_ocs(
+                    ocs_user,
+                    keep_displayname=authentik_enabled
+                    and bool(user.authentik_username),
+                )
                 user.store()
             except Exception:
                 # One half-provisioned account (e.g. a null profile field or a
@@ -417,9 +434,9 @@ class NCUserList:
     def _apply_authentik_data(self, user: NCUser, data: dict) -> bool:
         """Apply an authentik user payload to `user`; return whether it changed.
 
-        Only missing values are filled: Nextcloud stays the source of truth
-        for everything it provides (name, mail, address), authentik fills the
-        gaps and always updates the username and group memberships.
+        authentik always updates the username, the group memberships and the
+        full name (whenever it has one). For mail and address Nextcloud stays
+        the source of truth and authentik only fills the gaps.
         """
         changed = False
 
@@ -446,8 +463,9 @@ class NCUserList:
                 user.top = extract_top(address)
                 changed = True
 
-        if not user.displayname and data.get("name"):
-            user.displayname = data["name"]
+        name = (data.get("name") or "").strip()
+        if name and name != user.displayname:
+            user.displayname = name
             changed = True
 
         if not user.email and data.get("email"):

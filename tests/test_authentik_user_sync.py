@@ -138,6 +138,63 @@ class TestAddressFallback:
         assert users["alice"].top == "9"
 
 
+class TestDisplayName:
+    def test_name_from_authentik_replaces_the_nextcloud_name(self, user_list, users):
+        store = _sync(
+            user_list,
+            [{"uuid": "alice", "username": "alice.anders", "name": "Alice Ahorn"}],
+        )
+
+        assert users["alice"].displayname == "Alice Ahorn"
+        assert store.call_count == 1
+
+    def test_renamed_authentik_only_user_is_updated(self, user_list, users):
+        users["carol"] = NCUser(
+            username="carol",
+            displayname="Carol Curie",
+            authentik_username="carol.curie",
+            authentik_groups=["Minderjährige"],
+            enabled=True,
+        )
+        _sync(
+            user_list,
+            [
+                {
+                    "uuid": "carol",
+                    "username": "carol.curie",
+                    "name": "Carol Meitner",
+                    "groups_obj": [{"name": "Minderjährige"}],
+                }
+            ],
+        )
+
+        assert users["carol"].displayname == "Carol Meitner"
+
+    def test_missing_or_blank_name_keeps_the_stored_one(self, user_list, users):
+        users["alice"].authentik_username = "alice.anders"
+        users["bob"].authentik_username = "bob.berger"
+        store = _sync(
+            user_list,
+            [
+                {"uuid": "alice", "username": "alice.anders"},
+                {"uuid": "bob", "username": "bob.berger", "name": "  "},
+            ],
+        )
+
+        assert users["alice"].displayname == "Alice Anders"
+        assert users["bob"].displayname == "Bob Berger"
+        assert store.call_count == 0
+
+    def test_unchanged_name_is_not_written(self, user_list, users):
+        users["alice"].authentik_username = "alice.anders"
+        store = _sync(
+            user_list,
+            [{"uuid": "alice", "username": "alice.anders", "name": "Alice Anders"}],
+        )
+
+        assert store.call_count == 0
+
+
 class TestLoadUsersFromAuthentikGroups:
     def test_user_in_a_sync_group_is_loaded(self, user_list, users):
         _sync(
@@ -260,6 +317,52 @@ class TestLoadUsersFromAuthentikGroups:
         assert list(users) == ["alice", "bob"]
         # only the existing row is written, no second one is created
         assert store.call_count == 1
+
+
+class TestNextcloudKeepsAuthentikName:
+    def _nextcloud_sync(self, user_list, users, authentik=True):
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "ocs": {
+                "data": {
+                    "users": {
+                        "alice": {"id": "alice", "displayname": "alice (NC)"},
+                        "bob": {"id": "bob", "displayname": "Bob (NC)"},
+                    }
+                }
+            }
+        }
+        users["alice"].authentik_username = "alice.anders"
+        with (
+            patch.object(
+                settings.auth,
+                "authentik_base_url",
+                AUTHENTIK_URL if authentik else None,
+            ),
+            patch.object(settings.auth, "authentik_token", "token"),
+            patch("app.models.user.requests.get", return_value=response),
+            patch.object(
+                NCUser, "fetch_one", side_effect=lambda username: users.get(username)
+            ),
+            patch.object(NCUser, "fetch", return_value=list(users.values())),
+            patch.object(NCUser, "store"),
+            patch.object(NCUserList, "update_from_authentik"),
+            patch.object(NCUserList, "authentik_sync_groups", return_value=[]),
+        ):
+            user_list.update_from_nextcloud()
+
+    def test_name_set_by_authentik_is_kept(self, user_list, users):
+        self._nextcloud_sync(user_list, users)
+
+        assert users["alice"].displayname == "Alice Anders"
+        # bob has no authentik account yet, so Nextcloud's name is used
+        assert users["bob"].displayname == "Bob (NC)"
+
+    def test_nextcloud_name_is_used_without_authentik(self, user_list, users):
+        self._nextcloud_sync(user_list, users, authentik=False)
+
+        assert users["alice"].displayname == "alice (NC)"
 
 
 class TestNextcloudDisable:
