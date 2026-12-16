@@ -3,7 +3,7 @@
 ########################################
 # Builder — resolve deps into a venv
 ########################################
-FROM python:3.14-slim AS builder
+FROM python:3.15-slim AS builder
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -28,7 +28,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 ########################################
 # Runtime — minimal, non-root
 ########################################
-FROM python:3.14-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
