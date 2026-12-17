@@ -35,6 +35,11 @@ services:
       NEXTCLOUD__ADMIN_USERNAME: 'admin'
       NEXTCLOUD__ADMIN_PASSWORD: 'secretpassword'
 
+      # Read-only dashboard API (/api/v1/decisions, /api/v1/protocols):
+      # the dashboard sends this as bearer token. Empty disables both.
+      PUBLIC_URL: 'https://log.example.com'
+      DASHBOARD_API_TOKEN: 'long-random-secret'
+
       # Public Matrix room per group ("AG Struktur" -> #ag-struktur:...),
       # members are invited automatically. Leave the URL/token empty to
       # disable the feature entirely.

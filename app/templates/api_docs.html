@@ -15,6 +15,9 @@
     <p>
       {{ _("This API uses the same single sign-on as the rest of the application. Anyone who can access this deployment can read the current assignments.") }}
     </p>
+    <p>
+      {{ _("The Dashboard API endpoints (decisions and protocols) are meant for the dashboard backend: they require the bearer token configured as DASHBOARD_API_TOKEN and cannot be tried out here.") }}
+    </p>
   </section>
 
   <section>
@@ -28,10 +31,14 @@
           </h3>
           <p><strong>{{ operation.summary }}</strong></p>
           <p>{{ operation.description }}</p>
+          {% if operation.security %}
+          <p><em>{{ _("Requires the dashboard bearer token.") }}</em></p>
+          {% else %}
           <button type="button" data-api-try data-path="{{ path }}" data-method="{{ method }}">
             {{ _("Try it out") }}
           </button>
           <pre class="api-result" hidden></pre>
+          {% endif %}
         </section>
       {% endfor %}
     {% endfor %}
@@ -50,7 +57,9 @@
   <section>
     <h2>{{ _("Example") }}</h2>
     <pre><code>curl {{ base_url }}/api/v1/groups
-curl "{{ base_url }}/api/v1/rooms?kind=community"</code></pre>
+curl "{{ base_url }}/api/v1/rooms?kind=community"
+curl -H "Authorization: Bearer $DASHBOARD_API_TOKEN" "{{ base_url }}/api/v1/decisions?limit=5"
+curl -H "Authorization: Bearer $DASHBOARD_API_TOKEN" "{{ base_url }}/api/v1/protocols?group=AG%20Struktur"</code></pre>
   </section>
 </article>
 

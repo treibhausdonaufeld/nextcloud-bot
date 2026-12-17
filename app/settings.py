@@ -228,6 +228,18 @@ class Settings(BaseSettings):
     # can read, e.g. /data/mailboxes.json -> /mnt/thd-data/log/data/...
     mailbox_state_file: str = "/data/mailboxes.json"
 
+    # Public base URL of this deployment (env var PUBLIC_URL), e.g.
+    # https://log.example.com. Used to build absolute links in the dashboard
+    # API; without it the links stay relative (`/protocols/1/view`).
+    public_url: str = ""
+
+    # Shared secret of the read-only dashboard API (env var
+    # DASHBOARD_API_TOKEN): `/api/v1/decisions` and `/api/v1/protocols`
+    # answer only requests carrying `Authorization: Bearer <token>`, so the
+    # dashboard backend can call the bot on its internal address without
+    # going through the SSO proxy. Empty disables those two endpoints.
+    dashboard_api_token: str = ""
+
     auth: AuthSettings = AuthSettings()
     nextcloud: NextcloudSettings = NextcloudSettings()
     matrix: MatrixSettings = MatrixSettings()

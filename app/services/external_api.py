@@ -19,17 +19,22 @@ with each room's emoji, the residents of each Top and the groups responsible
 for each room, built from the same join as the `/rooms` page.
 """
 
+import logging
+import re
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from app.models import Group, NCUserList
+from app.models import CollectivePage, Decision, Group, NCUserList, Protocol
 from app.models.group_role import ROLE_FIELDS, ROLES
 from app.services.matrix import matrix_enabled
 from app.services.matrix_rooms import group_channels, room_alias
+from app.models.kv import get_state, set_state
 from app.services.rooms import floor_rows
+from app.settings import settings
+from app.textnorm import strip_markdown, strip_mentions
 
 RoleName = Literal["coordination", "delegate", "member"]
 RoomKind = Literal["community", "private"]
@@ -386,3 +391,245 @@ def rooms_payload(kind: str = "all") -> dict[str, Any]:
             )
 
     return {"generated_at": _snapshot_time(), "rooms": rooms}
+
+
+# --- Dashboard API: decisions and protocols ---------------------------------
+#
+# Unlike the organisation views above these two are meant for a machine
+# client (the Treibhaus dashboard backend) that calls the bot on its internal
+# address with a dedicated bearer token (`settings.dashboard_api_token`). They
+# return plain text only — never rendered template HTML — and order by the
+# *meeting* date, not by `updated_at`, because re-parsing an old protocol
+# touches the latter.
+
+SYNC_STATE_KEY = "dashboard_api.last_sync"
+API_LIMIT_MIN = 1
+API_LIMIT_MAX = 50
+API_LIMIT_DEFAULT = 5
+PREVIEW_MAX_CHARS = 280
+
+_ISO_DATE = re.compile(r"^\s*(\d{4})-(\d{2})-(\d{2})")
+_DOTTED_DATE = re.compile(r"^\s*(\d{1,2})\.(\d{1,2})\.(\d{4})")
+
+
+def record_sync_time() -> None:
+    """Remember when the worker last finished mirroring Nextcloud pages."""
+    try:
+        set_state(SYNC_STATE_KEY, {"at": _snapshot_time()})
+    except Exception:  # pragma: no cover - never break the worker for this
+        logging.getLogger(__name__).warning("Could not record sync time")
+
+
+def last_sync_time() -> str | None:
+    """ISO timestamp of the last finished sync, or None if unknown."""
+    try:
+        value = get_state(SYNC_STATE_KEY)
+    except Exception:
+        return None
+    if isinstance(value, dict) and isinstance(value.get("at"), str):
+        return value["at"]
+    return None
+
+
+def parse_loose_date(value: str | None) -> date | None:
+    """Parse `YYYY-MM-DD…` or `DD.MM.YYYY…`; anything else yields None."""
+    if not value:
+        return None
+    for pattern, order in ((_ISO_DATE, (0, 1, 2)), (_DOTTED_DATE, (2, 1, 0))):
+        match = pattern.match(value)
+        if match:
+            parts = match.groups()
+            try:
+                return date(
+                    int(parts[order[0]]), int(parts[order[1]]), int(parts[order[2]])
+                )
+            except ValueError:
+                return None
+    return None
+
+
+def clamp_limit(limit: int | str | None) -> int:
+    """Bound a client supplied limit to API_LIMIT_MIN..API_LIMIT_MAX."""
+    try:
+        value = int(limit) if limit not in (None, "") else API_LIMIT_DEFAULT
+    except TypeError, ValueError:
+        value = API_LIMIT_DEFAULT
+    return max(API_LIMIT_MIN, min(API_LIMIT_MAX, value))
+
+
+def plain_preview(text: str | None, limit: int = PREVIEW_MAX_CHARS) -> str:
+    """Markdown and mentions stripped, whitespace collapsed, word-truncated."""
+    plain = strip_markdown(strip_mentions(text or ""))
+    plain = " ".join(plain.split())
+    if len(plain) <= limit:
+        return plain
+    return plain[:limit].rsplit(" ", 1)[0].rstrip() + "…"
+
+
+def _public_link(path: str) -> str:
+    base = (settings.public_url or "").rstrip("/")
+    return f"{base}{path}" if base else path
+
+
+def _safe_external_link(url: str | None) -> str | None:
+    url = (url or "").strip()
+    return url if url.startswith("https://") else None
+
+
+def _today() -> date:
+    return datetime.now().date()
+
+
+class DecisionItem(BaseModel):
+    id: int = Field(description="Stable database id of the decision")
+    title: str = Field(description="Plain-text title (markdown stripped)")
+    text: str = Field(description="Plain-text preview of the decision, truncated")
+    date: str | None = Field(
+        description="Decision/meeting date as YYYY-MM-DD, or null if unparseable"
+    )
+    group_name: str = Field(description="Group that took the decision, or empty")
+    valid_until: str | None = Field(
+        description="Free-text validity as written in the protocol, or null"
+    )
+    context: str | None = Field(
+        description="Plain-text agenda heading above the decision, or null"
+    )
+    page_id: int | None = Field(description="Collectives page id of the protocol")
+    url: str = Field(
+        description="Link to the protocol view on the bot, or to the decision's "
+        "external https link when it has no protocol"
+    )
+
+
+class DecisionsResponse(BaseModel):
+    generated_at: str = Field(description="ISO 8601 timestamp of this snapshot (UTC)")
+    source_synced_at: str | None = Field(
+        description="When the bot last finished mirroring Nextcloud (UTC), or null"
+    )
+    decisions: list[DecisionItem]
+
+
+class ProtocolItem(BaseModel):
+    page_id: int = Field(description="Collectives page id (stable)")
+    title: str = Field(description="Page title, falling back to the date")
+    date: str | None = Field(description="Meeting date as YYYY-MM-DD, or null")
+    time: str = Field(description='Time of day ("18:00") or empty')
+    location_type: str = Field(
+        description="`online`, `in_person`, `hybrid` or empty when unknown"
+    )
+    group: str = Field(description="Group the protocol belongs to, or empty")
+    preview: str = Field(description="Plain-text preview (agenda and decisions)")
+    attendee_count: int
+    decision_count: int
+    url: str = Field(description="Link to the protocol view on the bot")
+    collectives_url: str | None = Field(
+        description="Link to the page in Nextcloud Collectives, if known"
+    )
+
+
+class ProtocolsResponse(BaseModel):
+    generated_at: str = Field(description="ISO 8601 timestamp of this snapshot (UTC)")
+    source_synced_at: str | None = Field(
+        description="When the bot last finished mirroring Nextcloud (UTC), or null"
+    )
+    protocols: list[ProtocolItem]
+
+
+def _decision_is_active(decision: Decision, today: date) -> bool:
+    until = parse_loose_date(decision.valid_until)
+    return until is None or until >= today
+
+
+def decisions_payload(
+    limit: int = API_LIMIT_DEFAULT, group: str = "", active_only: bool = False
+) -> dict[str, Any]:
+    """Newest decisions by decision date (then id), as plain text."""
+    limit = clamp_limit(limit)
+    group = (group or "").strip()
+    filters: dict[str, Any] = {"group_name": group} if group else {}
+    decisions = Decision.fetch(limit=100000, **filters)
+    today = _today()
+    if active_only:
+        decisions = [d for d in decisions if _decision_is_active(d, today)]
+
+    def sort_key(decision: Decision) -> tuple[date, int]:
+        return (parse_loose_date(decision.date) or date.min, decision.id or 0)
+
+    rows: list[dict[str, Any]] = []
+    for decision in sorted(decisions, key=sort_key, reverse=True)[:limit]:
+        parsed = parse_loose_date(decision.date)
+        if decision.page_id:
+            url = _public_link(f"/protocols/{decision.page_id}/view")
+        else:
+            url = _safe_external_link(decision.external_link) or _public_link(
+                "/logbook"
+            )
+        rows.append(
+            {
+                "id": decision.id,
+                "title": plain_preview(decision.title, 200),
+                "text": plain_preview(decision.text),
+                "date": parsed.isoformat() if parsed else None,
+                "group_name": decision.group_name or "",
+                "valid_until": (decision.valid_until or "").strip() or None,
+                "context": plain_preview(decision.context, 200) or None,
+                "page_id": decision.page_id,
+                "url": url,
+            }
+        )
+
+    return {
+        "generated_at": _snapshot_time(),
+        "source_synced_at": last_sync_time(),
+        "decisions": rows,
+    }
+
+
+def protocols_payload(
+    limit: int = API_LIMIT_DEFAULT, group: str = "", include_future: bool = False
+) -> dict[str, Any]:
+    """Newest protocols by meeting date (then page id).
+
+    Future meetings are excluded unless `include_future` is set — the same rule
+    applies with and without a group filter. Protocols without a parseable
+    date are kept and sort last.
+    """
+    limit = clamp_limit(limit)
+    group = (group or "").strip()
+    group_names: dict[int | None, str] = {g.page_id: g.name for g in Group.all_cached()}
+    today = _today()
+
+    protocols = Protocol.fetch(limit=100000)
+    if group:
+        protocols = [p for p in protocols if group_names.get(p.group_page_id) == group]
+    if not include_future:
+        protocols = [p for p in protocols if not p.date_obj or p.date_obj <= today]
+
+    def sort_key(protocol: Any) -> tuple[date, int]:
+        return (protocol.date_obj or date.min, protocol.page_id or 0)
+
+    rows: list[dict[str, Any]] = []
+    for protocol in sorted(protocols, key=sort_key, reverse=True)[:limit]:
+        page = CollectivePage.get_from_page_id_or_none(protocol.page_id)
+        parsed = protocol.date_obj
+        rows.append(
+            {
+                "page_id": protocol.page_id,
+                "title": ((page.title if page else "") or protocol.date or "").strip(),
+                "date": parsed.isoformat() if parsed else None,
+                "time": protocol.time or "",
+                "location_type": protocol.location_type or "",
+                "group": group_names.get(protocol.group_page_id, ""),
+                "preview": plain_preview(protocol.preview, 400),
+                "attendee_count": protocol.attendee_count,
+                "decision_count": Decision.count(page_id=protocol.page_id),
+                "url": _public_link(f"/protocols/{protocol.page_id}/view"),
+                "collectives_url": _safe_external_link(page.url if page else None),
+            }
+        )
+
+    return {
+        "generated_at": _snapshot_time(),
+        "source_synced_at": last_sync_time(),
+        "protocols": rows,
+    }
