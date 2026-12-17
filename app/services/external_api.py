@@ -450,8 +450,10 @@ def parse_loose_date(value: str | None) -> date | None:
 
 def clamp_limit(limit: int | str | None) -> int:
     """Bound a client supplied limit to API_LIMIT_MIN..API_LIMIT_MAX."""
+    if limit is None or limit == "":
+        return API_LIMIT_DEFAULT
     try:
-        value = int(limit) if limit not in (None, "") else API_LIMIT_DEFAULT
+        value = int(limit)
     except TypeError, ValueError:
         value = API_LIMIT_DEFAULT
     return max(API_LIMIT_MIN, min(API_LIMIT_MAX, value))

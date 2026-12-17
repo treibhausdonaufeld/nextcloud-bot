@@ -177,7 +177,7 @@ Two further endpoints serve the Treibhaus dashboard (tag "Dashboard API"):
 organisation views they require `Authorization: Bearer <DASHBOARD_API_TOKEN>`
 (constant-time compare in `_dashboard_auth_error()`; no token configured → 503,
 never open), because the dashboard backend calls the bot on its internal
-address, bypassing the SSO proxy. Both sort by the parsed *meeting* date
+address, bypassing the SSO proxy. Both sort by the parsed _meeting_ date
 (`parse_loose_date()`: `YYYY-MM-DD…` or `DD.MM.YYYY…`), never `updated_at`,
 with the id / page id as tie-breaker; future protocols are excluded unless
 `include_future=true`, with or without a group filter. Text is plain
