@@ -11,10 +11,12 @@ from ravyn.core.config.template import TemplateConfig
 from ravyn.responses import RedirectResponse
 
 from app.controllers.api import (
+    api_decisions,
     api_docs,
     api_groups,
     api_members,
     api_openapi,
+    api_protocols,
     api_rooms,
 )
 from app.controllers.dashboard import search_results
@@ -90,6 +92,8 @@ app = Ravyn(
         Gateway(handler=api_groups),
         Gateway(handler=api_members),
         Gateway(handler=api_rooms),
+        Gateway(handler=api_decisions),
+        Gateway(handler=api_protocols),
         Gateway(handler=api_openapi),
         Gateway(handler=api_docs),
         Gateway(handler=index),

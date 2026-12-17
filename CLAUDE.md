@@ -170,6 +170,22 @@ behind the SSO proxy, so everyone who can reach the app can read them. The
 hand-written spec is served at `/api/openapi.json`, and `/api/docs` renders it
 in `api_docs.html`. Add new endpoints to both the spec helper and the docs page.
 
+Two further endpoints serve the Treibhaus dashboard (tag "Dashboard API"):
+`/api/v1/decisions` (`?limit=1..50&group=&active_only=`) and
+`/api/v1/protocols` (`?limit=1..50&group=&include_future=`), built by
+`decisions_payload()`/`protocols_payload()` in `external_api.py`. Unlike the
+organisation views they require `Authorization: Bearer <DASHBOARD_API_TOKEN>`
+(constant-time compare in `_dashboard_auth_error()`; no token configured → 503,
+never open), because the dashboard backend calls the bot on its internal
+address, bypassing the SSO proxy. Both sort by the parsed _meeting_ date
+(`parse_loose_date()`: `YYYY-MM-DD…` or `DD.MM.YYYY…`), never `updated_at`,
+with the id / page id as tie-breaker; future protocols are excluded unless
+`include_future=true`, with or without a group filter. Text is plain
+(`plain_preview()` strips markdown and mentions), links are built from
+`PUBLIC_URL` (relative without it) and external links pass only when `https://`.
+`source_synced_at` is the end of the worker's last page sync
+(`record_sync_time()` in `run_iteration`, stored in `KVState`).
+
 ### Protocol versioning & media
 
 Protocol pages are versioned self-contained in the bot database: on every content change during sync, `ProtocolVersion.record()` stores a full markdown snapshot, a unified diff to the previous version and the editing user (Nextcloud `lastUserId`); `app/services/protocol_media.py` copies referenced `.attachments.<id>/` files to the media folder (env var `MEDIA_FOLDER`, default `/data/media`) laid out as `YYYY/MM/DD/<page-id>/attachments/<folder-id>/<name>` (date = protocol date) so old attachments can be pruned by date; `ProtocolMedia` rows hold the metadata, and a pruned file just 404s without being re-downloaded. Both are hooked into `store_pages` and (for backfill) `parse_protocols` and are idempotent. `/protocols/{page_id}/view` (optionally `?version=N`) serves the protocol from `app/controllers/protocol_view.py`: an htmx request (opened from the protocols page or logbook via `hx-get`/`hx-push-url`) gets the popup partial (`partials/protocol_view.html`) swapped into a dialog; any other request (a bookmarked or shared link, opened fresh) gets the same content rendered as a full standalone page (`protocol_page.html`) — both include the shared `partials/protocol_view_body.html`, so every protocol/version is directly linkable. It renders the markdown (`app/services/protocol_render.py`: `::: x :::` callouts, `mention://` links, media links rewritten to `/protocols/{page_id}/media/{folder-id}/{name}`, output sanitized with nh3), lists the version history with per-version diffs and shows each version's raw markdown for manual restoring — the app itself never writes back to Nextcloud. `delete_orphaned_pages` never deletes protocol pages older than 7 days (`PROTOCOL_DELETE_PROTECTION_DAYS`), so protocols that vanish from Nextcloud keep their history here; renames are unaffected since the page_id stays stable.

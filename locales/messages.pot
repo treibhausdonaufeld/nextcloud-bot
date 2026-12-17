@@ -713,3 +713,54 @@ msgstr ""
 #, python-brace-format
 msgid "Total Mentions: {count}"
 msgstr ""
+
+msgid "Number of entries to return"
+msgstr ""
+
+msgid "Only entries of this group (exact name)"
+msgstr ""
+
+msgid "Invalid query parameter"
+msgstr ""
+
+msgid "Missing or invalid bearer token"
+msgstr ""
+
+msgid "The dashboard token is not configured"
+msgstr ""
+
+msgid "For the dashboard backend only: requires the bearer token configured as DASHBOARD_API_TOKEN."
+msgstr ""
+
+msgid "List the newest decisions"
+msgstr ""
+
+msgid "Decisions ordered by decision date (newest first, then by id), as plain text without markdown. active_only=true leaves out decisions whose valid-until date has passed."
+msgstr ""
+
+msgid "Leave out expired decisions"
+msgstr ""
+
+msgid "Newest decisions"
+msgstr ""
+
+msgid "List the newest protocols"
+msgstr ""
+
+msgid "Protocols ordered by meeting date (newest first, then by page id). Future meetings are left out unless include_future=true, with or without a group filter."
+msgstr ""
+
+msgid "Include protocols of future meetings"
+msgstr ""
+
+msgid "Newest protocols"
+msgstr ""
+
+msgid "The DASHBOARD_API_TOKEN of this deployment"
+msgstr ""
+
+msgid "The Dashboard API endpoints (decisions and protocols) are meant for the dashboard backend: they require the bearer token configured as DASHBOARD_API_TOKEN and cannot be tried out here."
+msgstr ""
+
+msgid "Requires the dashboard bearer token."
+msgstr ""

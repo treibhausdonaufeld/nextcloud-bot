@@ -390,8 +390,16 @@ class TestHandlers:
             "/api/v1/groups",
             "/api/v1/members",
             "/api/v1/rooms",
+            "/api/v1/decisions",
+            "/api/v1/protocols",
         }
-        assert "securitySchemes" not in spec["components"]
+        # Only the dashboard endpoints require a token; the organisation
+        # views stay behind the deployment's SSO.
+        assert set(spec["components"]["securitySchemes"]) == {"dashboardToken"}
+        for path in ("/api/v1/groups", "/api/v1/members", "/api/v1/rooms"):
+            assert "security" not in spec["paths"][path]["get"]
+        for path in ("/api/v1/decisions", "/api/v1/protocols"):
+            assert spec["paths"][path]["get"]["security"] == [{"dashboardToken": []}]
         assert "GroupsResponse" in spec["components"]["schemas"]
         assert "MembersResponse" in spec["components"]["schemas"]
         assert "RoomsResponse" in spec["components"]["schemas"]

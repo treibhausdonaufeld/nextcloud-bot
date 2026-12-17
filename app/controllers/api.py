@@ -1,10 +1,14 @@
 """Read-only API for other tools, plus its browsable documentation.
 
-Both the endpoints and the docs use the normal web UI access: the whole
-deployment sits behind the single-sign-on proxy, so no additional token is
-required here. Only the machine-readable data lives below `/api/v1/`.
+The organisation endpoints and the docs use the normal web UI access: the
+whole deployment sits behind the single-sign-on proxy, so no additional token
+is required there. The dashboard endpoints (`/api/v1/decisions`,
+`/api/v1/protocols`) are different: they are called by the dashboard backend on
+the bot's internal address and require the dedicated bearer token
+`DASHBOARD_API_TOKEN`. Only the machine-readable data lives below `/api/v1/`.
 """
 
+import hmac
 from typing import Any
 
 from pydantic import BaseModel
@@ -13,12 +17,19 @@ from ravyn.responses import JSONResponse
 
 from app.i18n import activate, template_context
 from app.services.external_api import (
+    API_LIMIT_DEFAULT,
+    API_LIMIT_MAX,
+    API_LIMIT_MIN,
+    DecisionsResponse,
     GroupsResponse,
     ROOM_FILTERS,
     MembersResponse,
+    ProtocolsResponse,
     RoomsResponse,
+    decisions_payload,
     groups_payload,
     members_payload,
+    protocols_payload,
     rooms_payload,
 )
 from app.settings import _, settings
@@ -77,6 +88,119 @@ def api_rooms(request: Request, kind: str = "all") -> JSONResponse:
     return JSONResponse(rooms_payload(kind), headers={"Cache-Control": "no-store"})
 
 
+NO_STORE = {"Cache-Control": "no-store"}
+TRUE_VALUES = {"1", "true", "yes", "on"}
+FALSE_VALUES = {"", "0", "false", "no", "off"}
+
+
+def _dashboard_auth_error(request: Request) -> JSONResponse | None:
+    """None when the request carries the dashboard bearer token.
+
+    The token is compared in constant time. Without a configured token the
+    endpoints are disabled (503) rather than open, so forgetting the secret
+    can never expose them on the internal network.
+    """
+    expected = settings.dashboard_api_token
+    if not expected:
+        return JSONResponse(
+            {"detail": "Dashboard API is not configured"},
+            status_code=503,
+            headers=NO_STORE,
+        )
+    header = request.headers.get("authorization", "") or ""
+    scheme, _sep, token = header.partition(" ")
+    if scheme.lower() != "bearer" or not hmac.compare_digest(
+        token.strip().encode(), expected.encode()
+    ):
+        return JSONResponse(
+            {"detail": "Invalid or missing bearer token"},
+            status_code=401,
+            headers={**NO_STORE, "WWW-Authenticate": "Bearer"},
+        )
+    return None
+
+
+def _parse_limit(limit: str) -> int | None:
+    if limit in ("", None):
+        return API_LIMIT_DEFAULT
+    try:
+        value = int(limit)
+    except TypeError, ValueError:
+        return None
+    return value if API_LIMIT_MIN <= value <= API_LIMIT_MAX else None
+
+
+def _parse_flag(value: str) -> bool | None:
+    normalized = (value or "").strip().lower()
+    if normalized in TRUE_VALUES:
+        return True
+    if normalized in FALSE_VALUES:
+        return False
+    return None
+
+
+def _bad_request(detail: str) -> JSONResponse:
+    return JSONResponse({"detail": detail}, status_code=400, headers=NO_STORE)
+
+
+@get(
+    "/api/v1/decisions",
+    summary="List the newest decisions (dashboard token required)",
+    tags=["Dashboard API"],
+)
+def api_decisions(
+    request: Request,
+    limit: str = "",
+    group: str = "",
+    active_only: str = "",
+) -> JSONResponse:
+    """Newest decisions by decision date, as plain text."""
+    error = _dashboard_auth_error(request)
+    if error:
+        return error
+    parsed_limit = _parse_limit(limit)
+    if parsed_limit is None:
+        return _bad_request(
+            f"limit must be between {API_LIMIT_MIN} and {API_LIMIT_MAX}"
+        )
+    flag = _parse_flag(active_only)
+    if flag is None:
+        return _bad_request("active_only must be true or false")
+    return JSONResponse(
+        decisions_payload(limit=parsed_limit, group=group, active_only=flag),
+        headers=NO_STORE,
+    )
+
+
+@get(
+    "/api/v1/protocols",
+    summary="List the newest protocols (dashboard token required)",
+    tags=["Dashboard API"],
+)
+def api_protocols(
+    request: Request,
+    limit: str = "",
+    group: str = "",
+    include_future: str = "",
+) -> JSONResponse:
+    """Newest protocols by meeting date, as plain text."""
+    error = _dashboard_auth_error(request)
+    if error:
+        return error
+    parsed_limit = _parse_limit(limit)
+    if parsed_limit is None:
+        return _bad_request(
+            f"limit must be between {API_LIMIT_MIN} and {API_LIMIT_MAX}"
+        )
+    flag = _parse_flag(include_future)
+    if flag is None:
+        return _bad_request("include_future must be true or false")
+    return JSONResponse(
+        protocols_payload(limit=parsed_limit, group=group, include_future=flag),
+        headers=NO_STORE,
+    )
+
+
 def _model_schema(model: type[BaseModel], components: dict[str, Any]) -> dict[str, str]:
     """Register `model` (and nested models) in `components`, return a $ref."""
     schema = model.model_json_schema(ref_template="#/components/schemas/{model}")
@@ -92,6 +216,32 @@ def openapi_spec() -> dict[str, Any]:
     groups_schema = _model_schema(GroupsResponse, components)
     members_schema = _model_schema(MembersResponse, components)
     rooms_schema = _model_schema(RoomsResponse, components)
+    decisions_schema = _model_schema(DecisionsResponse, components)
+    protocols_schema = _model_schema(ProtocolsResponse, components)
+    limit_parameter = {
+        "name": "limit",
+        "in": "query",
+        "required": False,
+        "description": _("Number of entries to return"),
+        "schema": {
+            "type": "integer",
+            "minimum": API_LIMIT_MIN,
+            "maximum": API_LIMIT_MAX,
+            "default": API_LIMIT_DEFAULT,
+        },
+    }
+    group_parameter = {
+        "name": "group",
+        "in": "query",
+        "required": False,
+        "description": _("Only entries of this group (exact name)"),
+        "schema": {"type": "string"},
+    }
+    dashboard_responses = {
+        "400": {"description": _("Invalid query parameter")},
+        "401": {"description": _("Missing or invalid bearer token")},
+        "503": {"description": _("The dashboard token is not configured")},
+    }
 
     return {
         "openapi": "3.1.0",
@@ -110,7 +260,14 @@ def openapi_spec() -> dict[str, Any]:
             {
                 "name": "External API",
                 "description": _("Available to anyone who can access this deployment."),
-            }
+            },
+            {
+                "name": "Dashboard API",
+                "description": _(
+                    "For the dashboard backend only: requires the bearer token "
+                    "configured as DASHBOARD_API_TOKEN."
+                ),
+            },
         ],
         "paths": {
             "/api/v1/groups": {
@@ -206,8 +363,84 @@ def openapi_spec() -> dict[str, Any]:
                     },
                 }
             },
+            "/api/v1/decisions": {
+                "get": {
+                    "tags": ["Dashboard API"],
+                    "summary": _("List the newest decisions"),
+                    "description": _(
+                        "Decisions ordered by decision date (newest first, then "
+                        "by id), as plain text without markdown. "
+                        "active_only=true leaves out decisions whose valid-until "
+                        "date has passed."
+                    ),
+                    "operationId": "list_dashboard_decisions",
+                    "security": [{"dashboardToken": []}],
+                    "parameters": [
+                        limit_parameter,
+                        group_parameter,
+                        {
+                            "name": "active_only",
+                            "in": "query",
+                            "required": False,
+                            "description": _("Leave out expired decisions"),
+                            "schema": {"type": "boolean", "default": False},
+                        },
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": _("Newest decisions"),
+                            "content": {
+                                "application/json": {"schema": decisions_schema}
+                            },
+                        },
+                        **dashboard_responses,
+                    },
+                }
+            },
+            "/api/v1/protocols": {
+                "get": {
+                    "tags": ["Dashboard API"],
+                    "summary": _("List the newest protocols"),
+                    "description": _(
+                        "Protocols ordered by meeting date (newest first, then "
+                        "by page id). Future meetings are left out unless "
+                        "include_future=true, with or without a group filter."
+                    ),
+                    "operationId": "list_dashboard_protocols",
+                    "security": [{"dashboardToken": []}],
+                    "parameters": [
+                        limit_parameter,
+                        group_parameter,
+                        {
+                            "name": "include_future",
+                            "in": "query",
+                            "required": False,
+                            "description": _("Include protocols of future meetings"),
+                            "schema": {"type": "boolean", "default": False},
+                        },
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": _("Newest protocols"),
+                            "content": {
+                                "application/json": {"schema": protocols_schema}
+                            },
+                        },
+                        **dashboard_responses,
+                    },
+                }
+            },
         },
-        "components": {"schemas": components},
+        "components": {
+            "schemas": components,
+            "securitySchemes": {
+                "dashboardToken": {
+                    "type": "http",
+                    "scheme": "bearer",
+                    "description": _("The DASHBOARD_API_TOKEN of this deployment"),
+                }
+            },
+        },
     }
 
 

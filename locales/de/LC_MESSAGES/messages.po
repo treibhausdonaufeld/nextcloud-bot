@@ -878,3 +878,54 @@ msgstr "Erwähnungen insgesamt: {count}"
 
 #~ msgid "Results"
 #~ msgstr "Ergebnisse"
+
+msgid "Number of entries to return"
+msgstr "Anzahl der zurückgegebenen Einträge"
+
+msgid "Only entries of this group (exact name)"
+msgstr "Nur Einträge dieser Gruppe (exakter Name)"
+
+msgid "Invalid query parameter"
+msgstr "Ungültiger Abfrageparameter"
+
+msgid "Missing or invalid bearer token"
+msgstr "Fehlendes oder ungültiges Bearer-Token"
+
+msgid "The dashboard token is not configured"
+msgstr "Das Dashboard-Token ist nicht konfiguriert"
+
+msgid "For the dashboard backend only: requires the bearer token configured as DASHBOARD_API_TOKEN."
+msgstr "Nur für das Dashboard-Backend: erfordert das als DASHBOARD_API_TOKEN konfigurierte Bearer-Token."
+
+msgid "List the newest decisions"
+msgstr "Die neuesten Beschlüsse auflisten"
+
+msgid "Decisions ordered by decision date (newest first, then by id), as plain text without markdown. active_only=true leaves out decisions whose valid-until date has passed."
+msgstr "Beschlüsse nach Beschlussdatum sortiert (neueste zuerst, danach nach ID), als reiner Text ohne Markdown. active_only=true lässt Beschlüsse weg, deren Gültigkeitsdatum abgelaufen ist."
+
+msgid "Leave out expired decisions"
+msgstr "Abgelaufene Beschlüsse weglassen"
+
+msgid "Newest decisions"
+msgstr "Neueste Beschlüsse"
+
+msgid "List the newest protocols"
+msgstr "Die neuesten Protokolle auflisten"
+
+msgid "Protocols ordered by meeting date (newest first, then by page id). Future meetings are left out unless include_future=true, with or without a group filter."
+msgstr "Protokolle nach Sitzungsdatum sortiert (neueste zuerst, danach nach Seiten-ID). Zukünftige Sitzungen werden ohne include_future=true weggelassen, mit oder ohne Gruppenfilter."
+
+msgid "Include protocols of future meetings"
+msgstr "Protokolle zukünftiger Sitzungen einschließen"
+
+msgid "Newest protocols"
+msgstr "Neueste Protokolle"
+
+msgid "The DASHBOARD_API_TOKEN of this deployment"
+msgstr "Das DASHBOARD_API_TOKEN dieser Installation"
+
+msgid "The Dashboard API endpoints (decisions and protocols) are meant for the dashboard backend: they require the bearer token configured as DASHBOARD_API_TOKEN and cannot be tried out here."
+msgstr "Die Endpunkte der Dashboard-API (Beschlüsse und Protokolle) sind für das Dashboard-Backend gedacht: Sie erfordern das als DASHBOARD_API_TOKEN konfigurierte Bearer-Token und können hier nicht ausprobiert werden."
+
+msgid "Requires the dashboard bearer token."
+msgstr "Erfordert das Dashboard-Bearer-Token."

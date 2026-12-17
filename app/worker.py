@@ -26,6 +26,7 @@ from app.services.collectives_parser import (
 )
 from app.services.config import BotConfig
 from app.services.deck_reminder import DeckReminder
+from app.services.external_api import record_sync_time
 from app.services.mail_fetcher import MailFetcher
 from app.services.mailbox_sync import sync_mailboxes
 from app.services.matrix_rooms import sync_chat_structure
@@ -128,6 +129,7 @@ def run_iteration(
     updated_pages = get_updated_pages(update_all, update_pages)
     force_save = bool(update_pages or update_all)
     process_pages(updated_pages, force_save)
+    record_sync_time()
 
     config = BotConfig.load_config()
     run_periodic_tasks(userlist, fetcher, config)
