@@ -79,7 +79,7 @@ Notifications reuse those rooms: `app/services/matrix_notify.py::send_matrix_mes
 
 ### Role history
 
-`Group` rows only hold the _current_ membership of a group page, so every observed membership is additionally recorded in the `group_roles` table (`app/models/group_role.py`) as a row with `role` (coordination/delegate/member), `start_date` and — once the role ends — `end_date`; open rows (`end_date is None`) are the roles held right now. `GroupRole.sync_group()` runs after `Group.update_from_page()` in `parse_groups` and closes/opens rows by comparing the parsed group against the stored ones, dating changes with the group page's Nextcloud timestamp rather than the sync time. It is idempotent: a role that reappears after being closed at the same (or a later) timestamp is reopened instead of duplicated, so re-parsing all pages does not fragment the history. `backfill_role_history()` seeds groups that were parsed before the table existed (skipped after the first run), and deleting a `Group` closes its open rows without dropping the history. `/members` (`app/controllers/members.py`) renders the current roles from the `Group` rows (the source of truth) and merges the start dates plus the past periods from `group_roles`; the member and role detail partials are swapped into a dialog via htmx.
+`Group` rows only hold the _current_ membership of a group page, so every observed membership is additionally recorded in the `group_roles` table (`app/models/group_role.py`) as a row with `role` (coordination/delegate/member), `start_date` and — once the role ends — `end_date`; open rows (`end_date is None`) are the roles held right now. `GroupRole.sync_group()` runs after `Group.update_from_page()` in `parse_groups` and closes/opens rows by comparing the parsed group against the stored ones, dating changes with the group page's Nextcloud timestamp rather than the sync time. It is idempotent: a role that reappears after being closed at the same (or a later) timestamp is reopened instead of duplicated, so re-parsing all pages does not fragment the history. `backfill_role_history()` seeds groups that were parsed before the table existed (skipped after the first run), and deleting a `Group` closes its open rows without dropping the history. `/members` (`app/controllers/members.py`) renders the current roles from the `Group` rows (the source of truth) with their start dates from `group_roles` (past periods appear only in the member dialog, not as a column); the member and role detail partials are swapped into a dialog via htmx.
 
 Groups are retired by `retire_stale_groups()` (`app/services/collectives_parser.py`), which runs over all stored groups after the per-page parsing: a group whose `CollectivePage` row is gone (deleted in Nextcloud, see `delete_orphaned_pages`) or whose page sits below an archive page (`organisation.archive_page_names`, default `archiv`/`archive` — matched per path segment, so `Archiv 2024` counts but `Archivierung` does not) is marked inactive rather than deleted. `Group.retire()` sets `end_date` and closes the group's open roles; the row itself survives with the membership it had, so navigating to the group (from a past role, say) still answers who was in it and how long it existed. `Group.start_date` records the first sync that saw the page (the group dialog falls back to the oldest recorded role for groups stored before the lifecycle existed), and parsing the page again — e.g. after it was moved back out of the archive — clears `end_date` and revives the group. Everything describing the present therefore asks for the active groups only (`Group.fetch_active()` / `Group.active_cached()`: current roles on `/members`, the org chart, `find_in_text()` chat routing, Matrix room sync, the leave sweep and the role backfill), while `all_cached()`/`get_by_name()` still resolve retired ones by name — an active group of the same name wins. Because archiving a page archives its subpages, subgroups retire with their parent; the sweep walks every group instead of only the changed pages because moving a page does not touch its subpages' timestamps. For the same reason `store_pages` treats a changed path or title as a change (`_moved()`), otherwise subpages would keep their pre-move path. Retirement is dated by the sync that noticed it, not by the page timestamp, since moving or deleting a page in Nextcloud leaves the modification time untouched.
 
@@ -100,14 +100,21 @@ Incomplete profiles are tolerated: a freshly created account whose `email`
 (and address/phone/groups) is still `null` parses as an empty value, and a
 single failing user is logged and skipped instead of aborting the whole
 iteration (which would also skip the authentik sync and page parsing).
-`/members` shows a Top column, a Top filter and the member dialog shows the
+`/members` shows the Top behind the name ("Alice Muster (Top 10)", plain text)
+and a Top filter, and the member dialog shows the
 Top, its configured floor, the contact details (full address, phone as a
 `tel:` link, email as a `mailto:` link) and the person's authentik groups.
 The member dialog also shows the profile photo: `/members/avatar/{username}`
 (`member_avatar()` in `app/controllers/members.py`) serves the JPEG the
 worker's `AvatarFetcher` stored in the avatar folder and otherwise fetches it
-live from Nextcloud with the admin login (raster images only, known users
-only); the `<img>` removes itself when there is none.
+live from Nextcloud with the admin login (known users only). Every photo goes
+through `to_jpeg()` (`app/services/avatar_fetcher.py`): fully decoded, so a
+truncated file falls back to Nextcloud instead of rendering half, turned
+upright by its EXIF orientation, transparency laid onto white, re-encoded as
+JPEG. The worker writes avatars with `write_atomically()` so the endpoint
+never reads a half-written file. The dialog shows it round at the right edge
+next to the close button; a failed load is retried once before the `<img>`
+removes itself.
 Both external API views carry `top`.
 
 Residents of a Top on `/rooms` are every _active_ user with an address, not

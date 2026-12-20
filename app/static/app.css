@@ -1759,9 +1759,11 @@ mark {
   color: var(--pico-muted-color);
 }
 
+/* "(Top 10)" behind the member's name on /members — plain text, no link */
 .member-top {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  color: var(--pico-muted-color);
 }
 
 /* Contact details (address, phone, email) in the member dialog */
@@ -1780,21 +1782,30 @@ mark {
   overflow-wrap: anywhere;
 }
 
-/* Member dialog: Nextcloud profile photo next to the name */
+/* Member dialog: round Nextcloud profile photo at the right edge, just
+   left of the close button (absolutely positioned at right: 1rem, 2.25rem
+   wide). Nextcloud avatars are square, so the circle shows all of them;
+   other aspect ratios are centred rather than squashed. */
 .member-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 1rem;
   margin-bottom: 1rem;
+  padding-right: 2.75rem;
 }
-.member-header h3 {
+#detail-dialog article .member-header h3 {
+  flex: 1;
+  min-width: 0;
   margin: 0;
+  padding-right: 0;
 }
 .member-avatar {
-  width: 96px;
-  height: 96px;
   flex-shrink: 0;
+  width: 6rem;
+  height: 6rem;
+  aspect-ratio: 1;
   border-radius: 50%;
   object-fit: cover;
-  background: var(--pico-muted-border-color);
+  object-position: center;
 }

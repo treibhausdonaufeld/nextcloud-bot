@@ -1,19 +1,59 @@
 import base64
 import hashlib
 import logging
+import os
+import tempfile
 from functools import cached_property
 from io import BytesIO
 from pathlib import Path
 from typing import List, NamedTuple, Optional
 
 import requests
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.models.user import NCUser, NCUserList
 from app.services.config import AvatarConfig
 from app.settings import settings
 
 logger = logging.getLogger()
+
+
+def to_jpeg(content: bytes, quality: int = 90) -> bytes:
+    """Decode an image completely and re-encode it as a baseline JPEG.
+
+    `Image.load()` decodes every pixel, so a truncated or corrupt file raises
+    here instead of ending up as a half-drawn picture. Camera photos are
+    turned upright according to their EXIF orientation, and transparent
+    areas (Nextcloud and authentik often hand out PNGs) are laid onto white
+    rather than turning black when the alpha channel is dropped.
+    """
+    with Image.open(BytesIO(content)) as image:
+        image.load()
+        image = ImageOps.exif_transpose(image)
+        if image.mode in ("RGBA", "LA") or (
+            image.mode == "P" and "transparency" in image.info
+        ):
+            rgba = image.convert("RGBA")
+            flat = Image.new("RGB", rgba.size, "white")
+            flat.paste(rgba, mask=rgba.getchannel("A"))
+            image = flat
+        else:
+            image = image.convert("RGB")
+        out = BytesIO()
+        image.save(out, "JPEG", quality=quality)
+        return out.getvalue()
+
+
+def write_atomically(path: Path, content: bytes) -> None:
+    """Write `content` to `path` so readers never see a partial file."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(content)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 class AvatarResult(NamedTuple):
@@ -23,7 +63,7 @@ class AvatarResult(NamedTuple):
 
 
 class AvatarFetcher:
-    NEXTCLOUD_AVATAR_URL = "/index.php/avatar/{username}/200?v=1'"
+    NEXTCLOUD_AVATAR_URL = "/index.php/avatar/{username}/200?v=1"
     REQUEST_TIMEOUT = 10
     AUTHENTIK_USERS_URL = "/api/v3/core/users/"
 
@@ -87,7 +127,7 @@ class AvatarFetcher:
 
         # Store the new original bytes
         original_path.parent.mkdir(parents=True, exist_ok=True)
-        original_path.write_bytes(result.content)
+        write_atomically(original_path, result.content)
 
         # Collect all extra names the avatar should also be saved under
         extra_names = list(result.extra_names)
@@ -115,8 +155,7 @@ class AvatarFetcher:
     @staticmethod
     def _save_as_jpeg(content: bytes, path: Path) -> None:
         """Convert raw image bytes to JPEG and write them to `path`."""
-        image = Image.open(BytesIO(content))
-        image.convert("RGB").save(path, "JPEG", quality=90)
+        write_atomically(path, to_jpeg(content))
 
     def _original_path(self, username: str) -> Path:
         """Return the path where the raw original image bytes are stored."""
