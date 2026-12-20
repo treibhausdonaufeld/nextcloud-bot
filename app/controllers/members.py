@@ -7,14 +7,19 @@ or held that role — both from the `GroupRole` history table.
 """
 
 import logging
+from io import BytesIO
 
+from PIL import Image
 from ravyn import Request, Template, get
+from ravyn.responses import Response
 
 from app.controllers.logbook import group_hue
 from app.i18n import activate, template_context
 from app.models import Group, GroupRole, MemberLeave, NCUserList
 from app.models.base import format_date
 from app.models.group_role import ROLE_FIELDS, ROLES
+from app.services.avatar_fetcher import AvatarFetcher
+from app.services.config import bot_config
 from app.services.rooms import floor_for_top, floor_label, room_key, top_sort_key
 from app.settings import _
 
@@ -352,6 +357,59 @@ def member_detail(request: Request, username: str) -> Template:
             current_leave=current_leave,
             past_leaves=past_leaves,
         ),
+    )
+
+
+AVATAR_HEADERS = {
+    "cache-control": "private, max-age=3600",
+    "x-content-type-options": "nosniff",
+}
+RASTER_FORMATS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
+
+
+def _not_found() -> Response:
+    return Response(content=b"Not found", status_code=404, media_type="text/plain")
+
+
+@get("/members/avatar/{username}")
+def member_avatar(request: Request, username: str) -> Response:
+    """Profile photo of a known user, as the member dialog shows it.
+
+    Serves the JPEG the worker's AvatarFetcher stored in the avatar folder
+    and falls back to fetching it live from Nextcloud (the browser cannot,
+    since Nextcloud's avatar endpoint needs a login). Only users the bot knows
+    resolve, so the endpoint cannot be used to probe arbitrary names.
+    """
+    if NCUserList().get_user_by_uid(username) is None:
+        return _not_found()
+
+    fetcher = AvatarFetcher(bot_config.avatare)
+    stored = fetcher.stored_avatar(username)
+    if stored is not None:
+        try:
+            return Response(
+                content=stored.read_bytes(),
+                media_type="image/jpeg",
+                headers=AVATAR_HEADERS,
+            )
+        except OSError as e:
+            logger.warning("Could not read stored avatar of %s: %s", username, e)
+
+    if "nextcloud" not in bot_config.avatare.avatar_sources:
+        return _not_found()
+    result = fetcher._fetch_from_nextcloud(username)
+    if result is None:
+        return _not_found()
+    # Only pass on raster images Pillow recognises, never SVG or anything
+    # else the upstream content-type might claim.
+    try:
+        media_type = RASTER_FORMATS.get(Image.open(BytesIO(result.content)).format)
+    except Exception:
+        media_type = None
+    if media_type is None:
+        return _not_found()
+    return Response(
+        content=result.content, media_type=media_type, headers=AVATAR_HEADERS
     )
 
 

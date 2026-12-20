@@ -435,3 +435,84 @@ class TestMemberDetail:
             template = members_controller.member_detail.fn(request, "bob")
 
         assert template.context["authentik_groups"] == []
+
+
+class TestMemberAvatar:
+    """The profile photo shown in the member dialog."""
+
+    @staticmethod
+    def _png() -> bytes:
+        from io import BytesIO
+
+        from PIL import Image
+
+        buf = BytesIO()
+        Image.new("RGB", (4, 4), "red").save(buf, "PNG")
+        return buf.getvalue()
+
+    @pytest.fixture
+    def avatar_dir(self, tmp_path):
+        from app.services.config import AvatarConfig
+
+        config = Mock(avatare=AvatarConfig())
+        with (
+            patch.object(settings, "avatar_folder", str(tmp_path)),
+            patch.object(members_controller, "bot_config", config),
+        ):
+            yield tmp_path
+
+    @pytest.fixture
+    def known_user(self):
+        with patch.object(
+            members_controller.NCUserList,
+            "get_user_by_uid",
+            side_effect=lambda uid: NCUser(username=uid) if uid == "alice" else None,
+        ):
+            yield
+
+    def _get(self, username):
+        return members_controller.member_avatar.fn(Mock(), username=username)
+
+    def test_serves_the_stored_jpeg(self, avatar_dir, known_user):
+        (avatar_dir / "alice.jpg").write_bytes(b"jpeg-bytes")
+        response = self._get("alice")
+        assert response.status_code == 200
+        assert response.body == b"jpeg-bytes"
+        assert response.media_type == "image/jpeg"
+
+    def test_unknown_users_are_not_resolved(self, avatar_dir, known_user):
+        (avatar_dir / "mallory.jpg").write_bytes(b"jpeg-bytes")
+        assert self._get("mallory").status_code == 404
+
+    def test_falls_back_to_nextcloud(self, avatar_dir, known_user):
+        with patch.object(
+            members_controller.AvatarFetcher,
+            "_fetch_from_nextcloud",
+            return_value=Mock(content=self._png()),
+        ) as fetch:
+            response = self._get("alice")
+        fetch.assert_called_once_with("alice")
+        assert response.status_code == 200
+        assert response.media_type == "image/png"
+
+    def test_non_raster_content_is_refused(self, avatar_dir, known_user):
+        with patch.object(
+            members_controller.AvatarFetcher,
+            "_fetch_from_nextcloud",
+            return_value=Mock(content=b"<svg></svg>"),
+        ):
+            assert self._get("alice").status_code == 404
+
+    def test_no_photo_anywhere_is_a_404(self, avatar_dir, known_user):
+        with patch.object(
+            members_controller.AvatarFetcher, "_fetch_from_nextcloud", return_value=None
+        ):
+            assert self._get("alice").status_code == 404
+
+    def test_path_separators_never_leave_the_folder(self, avatar_dir):
+        from app.services.config import AvatarConfig
+
+        fetcher = members_controller.AvatarFetcher(AvatarConfig())
+        (avatar_dir.parent / "secret.jpg").write_bytes(b"x")
+        assert fetcher.stored_avatar("../secret") is None
+        assert fetcher.stored_avatar("") is None

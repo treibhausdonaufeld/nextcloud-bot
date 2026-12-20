@@ -632,6 +632,10 @@ msgid "Authentik groups"
 msgstr "Authentik-Gruppen"
 
 #, python-format
+msgid "Profile photo of %(name)s"
+msgstr "Profilfoto von %(name)s"
+
+#, python-format
 msgid "On leave from %(start)s until %(end)s — unavailable in all groups."
 msgstr "Karenz von %(start)s bis %(end)s – in allen Gruppen nicht verfügbar."
 
