@@ -104,17 +104,21 @@ iteration (which would also skip the authentik sync and page parsing).
 and a Top filter, and the member dialog shows the
 Top, its configured floor, the contact details (full address, phone as a
 `tel:` link, email as a `mailto:` link) and the person's authentik groups.
-The member dialog also shows the profile photo: `/members/avatar/{username}`
-(`member_avatar()` in `app/controllers/members.py`) serves the JPEG the
-worker's `AvatarFetcher` stored in the avatar folder and otherwise fetches it
-live from Nextcloud with the admin login (known users only). Every photo goes
+The member dialog also shows the profile photo, embedded in the dialog's own
+response as a `data:` URI (`avatar_data_uri()` in `app/controllers/members.py`)
+— a separate image request was blocked in production on its way through the
+SSO proxy, while the htmx request gets through. `_avatar_jpeg()` takes the JPEG
+the worker's `AvatarFetcher` stored in the avatar folder and otherwise fetches
+it live from Nextcloud with the admin login (cached in-process for an hour, a
+miss for ten minutes); the avatar settings fall back to `AvatarConfig()`
+defaults when the bot config cannot load. `/members/avatar/{username}`
+(`member_avatar()`, known users only) serves the same JPEG as a plain URL. Every photo goes
 through `to_jpeg()` (`app/services/avatar_fetcher.py`): fully decoded, so a
 truncated file falls back to Nextcloud instead of rendering half, turned
 upright by its EXIF orientation, transparency laid onto white, re-encoded as
 JPEG. The worker writes avatars with `write_atomically()` so the endpoint
 never reads a half-written file. The dialog shows it round at the right edge
-next to the close button; a failed load is retried once before the `<img>`
-removes itself.
+next to the close button, or not at all when there is none.
 Both external API views carry `top`.
 
 Residents of a Top on `/rooms` are every _active_ user with an address, not
