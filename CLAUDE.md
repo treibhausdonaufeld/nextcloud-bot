@@ -106,8 +106,14 @@ Top, its configured floor, the contact details (full address, phone as a
 The member dialog also shows the profile photo: `/members/avatar/{username}`
 (`member_avatar()` in `app/controllers/members.py`) serves the JPEG the
 worker's `AvatarFetcher` stored in the avatar folder and otherwise fetches it
-live from Nextcloud with the admin login (raster images only, known users
-only); the `<img>` removes itself when there is none.
+live from Nextcloud with the admin login (known users only). Every photo goes
+through `to_jpeg()` (`app/services/avatar_fetcher.py`): fully decoded, so a
+truncated file falls back to Nextcloud instead of rendering half, turned
+upright by its EXIF orientation, transparency laid onto white, re-encoded as
+JPEG. The worker writes avatars with `write_atomically()` so the endpoint
+never reads a half-written file. The dialog shows it round at the right edge
+next to the close button; a failed load is retried once before the `<img>`
+removes itself.
 Both external API views carry `top`.
 
 Residents of a Top on `/rooms` are every _active_ user with an address, not

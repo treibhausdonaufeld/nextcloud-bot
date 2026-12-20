@@ -7,9 +7,6 @@ or held that role — both from the `GroupRole` history table.
 """
 
 import logging
-from io import BytesIO
-
-from PIL import Image
 from ravyn import Request, Template, get
 from ravyn.responses import Response
 
@@ -18,7 +15,7 @@ from app.i18n import activate, template_context
 from app.models import Group, GroupRole, MemberLeave, NCUserList
 from app.models.base import format_date
 from app.models.group_role import ROLE_FIELDS, ROLES
-from app.services.avatar_fetcher import AvatarFetcher
+from app.services.avatar_fetcher import AvatarFetcher, to_jpeg
 from app.services.config import bot_config
 from app.services.rooms import floor_for_top, floor_label, room_key, top_sort_key
 from app.settings import _
@@ -364,53 +361,55 @@ AVATAR_HEADERS = {
     "cache-control": "private, max-age=3600",
     "x-content-type-options": "nosniff",
 }
-RASTER_FORMATS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 
 
 def _not_found() -> Response:
     return Response(content=b"Not found", status_code=404, media_type="text/plain")
 
 
-@get("/members/avatar/{username}")
-def member_avatar(request: Request, username: str) -> Response:
-    """Profile photo of a known user, as the member dialog shows it.
+def _avatar_jpeg(username: str) -> bytes | None:
+    """The user's profile photo as a complete, upright JPEG, or None.
 
-    Serves the JPEG the worker's AvatarFetcher stored in the avatar folder
-    and falls back to fetching it live from Nextcloud (the browser cannot,
-    since Nextcloud's avatar endpoint needs a login). Only users the bot knows
-    resolve, so the endpoint cannot be used to probe arbitrary names.
+    Tries the file the worker's AvatarFetcher stored first and fetches the
+    photo live from Nextcloud when there is none or it does not decode (e.g.
+    a file cut short). Everything goes through `to_jpeg()`, so the browser
+    always receives a fully decodable JPEG — never SVG, never a truncated
+    file and never whatever format the upstream content-type claims.
     """
-    if NCUserList().get_user_by_uid(username) is None:
-        return _not_found()
-
     fetcher = AvatarFetcher(bot_config.avatare)
     stored = fetcher.stored_avatar(username)
     if stored is not None:
         try:
-            return Response(
-                content=stored.read_bytes(),
-                media_type="image/jpeg",
-                headers=AVATAR_HEADERS,
-            )
-        except OSError as e:
-            logger.warning("Could not read stored avatar of %s: %s", username, e)
+            return to_jpeg(stored.read_bytes())
+        except Exception as e:
+            logger.warning("Stored avatar of %s is unreadable: %s", username, e)
 
     if "nextcloud" not in bot_config.avatare.avatar_sources:
-        return _not_found()
+        return None
     result = fetcher._fetch_from_nextcloud(username)
     if result is None:
-        return _not_found()
-    # Only pass on raster images Pillow recognises, never SVG or anything
-    # else the upstream content-type might claim.
+        return None
     try:
-        media_type = RASTER_FORMATS.get(Image.open(BytesIO(result.content)).format)
-    except Exception:
-        media_type = None
-    if media_type is None:
+        return to_jpeg(result.content)
+    except Exception as e:
+        logger.warning("Nextcloud avatar of %s is unreadable: %s", username, e)
+        return None
+
+
+@get("/members/avatar/{username}")
+def member_avatar(request: Request, username: str) -> Response:
+    """Profile photo of a known user, as the member dialog shows it.
+
+    The browser cannot load it from Nextcloud directly, since Nextcloud's
+    avatar endpoint needs a login. Only users the bot knows resolve, so the
+    endpoint cannot be used to probe arbitrary names.
+    """
+    if NCUserList().get_user_by_uid(username) is None:
         return _not_found()
-    return Response(
-        content=result.content, media_type=media_type, headers=AVATAR_HEADERS
-    )
+    content = _avatar_jpeg(username)
+    if content is None:
+        return _not_found()
+    return Response(content=content, media_type="image/jpeg", headers=AVATAR_HEADERS)
 
 
 @get("/members/role/{role}")

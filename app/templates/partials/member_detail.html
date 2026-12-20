@@ -3,12 +3,17 @@
   <a href="#" class="detail-close" aria-label="{{ _('Close') }}"
      onclick="event.preventDefault(); var d = this.closest('dialog'); if (d) d.close();">✕</a>
   <div class="member-header">
-    {# Profile photo from Nextcloud (served by /members/avatar/…); removed
-       again when there is none, so the heading stays on its own. #}
-    <img class="member-avatar" src="/members/avatar/{{ username | urlencode }}"
-         alt="{{ _('Profile photo of %(name)s') | format(name=displayname) }}"
-         width="96" height="96" loading="lazy" onerror="this.remove()" />
     <h3>{{ displayname }}</h3>
+    {# Profile photo from Nextcloud (served by /members/avatar/…, always a
+       complete JPEG), at the right edge next to the close button. A failed
+       load is retried once with a cache-buster before the image is dropped,
+       so a hiccup does not lose the photo and a member without one keeps
+       the heading on its own. #}
+    <img class="member-avatar"
+         src="/members/avatar/{{ username | urlencode }}?v=2"
+         alt="{{ _('Profile photo of %(name)s') | format(name=displayname) }}"
+         decoding="async"
+         onerror="if (!this.dataset.retried) { this.dataset.retried = '1'; this.src = this.src.split('?')[0] + '?retry=' + Date.now(); } else { this.remove(); }" />
   </div>
 
   {% if top %}

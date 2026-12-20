@@ -441,14 +441,24 @@ class TestMemberAvatar:
     """The profile photo shown in the member dialog."""
 
     @staticmethod
-    def _png() -> bytes:
+    def _image(fmt="PNG", mode="RGB", color="red", size=(4, 4), **save) -> bytes:
         from io import BytesIO
 
         from PIL import Image
 
         buf = BytesIO()
-        Image.new("RGB", (4, 4), "red").save(buf, "PNG")
+        Image.new(mode, size, color).save(buf, fmt, **save)
         return buf.getvalue()
+
+    @staticmethod
+    def _open(content):
+        from io import BytesIO
+
+        from PIL import Image
+
+        image = Image.open(BytesIO(content))
+        image.load()
+        return image
 
     @pytest.fixture
     def avatar_dir(self, tmp_path):
@@ -470,44 +480,72 @@ class TestMemberAvatar:
         ):
             yield
 
+    @pytest.fixture
+    def nextcloud(self):
+        with patch.object(
+            members_controller.AvatarFetcher, "_fetch_from_nextcloud", return_value=None
+        ) as fetch:
+            yield fetch
+
     def _get(self, username):
         return members_controller.member_avatar.fn(Mock(), username=username)
 
-    def test_serves_the_stored_jpeg(self, avatar_dir, known_user):
-        (avatar_dir / "alice.jpg").write_bytes(b"jpeg-bytes")
+    def test_serves_the_stored_photo_as_jpeg(self, avatar_dir, known_user, nextcloud):
+        (avatar_dir / "alice.jpg").write_bytes(self._image("JPEG"))
         response = self._get("alice")
         assert response.status_code == 200
-        assert response.body == b"jpeg-bytes"
         assert response.media_type == "image/jpeg"
+        assert self._open(response.body).format == "JPEG"
+        nextcloud.assert_not_called()
 
     def test_unknown_users_are_not_resolved(self, avatar_dir, known_user):
-        (avatar_dir / "mallory.jpg").write_bytes(b"jpeg-bytes")
+        (avatar_dir / "mallory.jpg").write_bytes(self._image("JPEG"))
         assert self._get("mallory").status_code == 404
 
-    def test_falls_back_to_nextcloud(self, avatar_dir, known_user):
-        with patch.object(
-            members_controller.AvatarFetcher,
-            "_fetch_from_nextcloud",
-            return_value=Mock(content=self._png()),
-        ) as fetch:
-            response = self._get("alice")
-        fetch.assert_called_once_with("alice")
+    def test_a_truncated_file_falls_back_to_nextcloud(
+        self, avatar_dir, known_user, nextcloud
+    ):
+        whole = self._image("JPEG", size=(64, 64))
+        (avatar_dir / "alice.jpg").write_bytes(whole[: len(whole) // 2])
+        nextcloud.return_value = Mock(content=self._image("PNG", size=(64, 64)))
+        response = self._get("alice")
+        nextcloud.assert_called_once_with("alice")
         assert response.status_code == 200
-        assert response.media_type == "image/png"
+        assert self._open(response.body).size == (64, 64)
 
-    def test_non_raster_content_is_refused(self, avatar_dir, known_user):
-        with patch.object(
-            members_controller.AvatarFetcher,
-            "_fetch_from_nextcloud",
-            return_value=Mock(content=b"<svg></svg>"),
-        ):
-            assert self._get("alice").status_code == 404
+    def test_nextcloud_pngs_are_converted_to_jpeg(
+        self, avatar_dir, known_user, nextcloud
+    ):
+        nextcloud.return_value = Mock(content=self._image("PNG"))
+        response = self._get("alice")
+        assert response.media_type == "image/jpeg"
+        assert self._open(response.body).format == "JPEG"
 
-    def test_no_photo_anywhere_is_a_404(self, avatar_dir, known_user):
-        with patch.object(
-            members_controller.AvatarFetcher, "_fetch_from_nextcloud", return_value=None
-        ):
-            assert self._get("alice").status_code == 404
+    def test_transparency_becomes_white_not_black(
+        self, avatar_dir, known_user, nextcloud
+    ):
+        nextcloud.return_value = Mock(
+            content=self._image("PNG", mode="RGBA", color=(0, 0, 0, 0))
+        )
+        pixel = self._open(self._get("alice").body).getpixel((1, 1))
+        assert min(pixel) > 240
+
+    def test_photos_are_turned_upright(self, avatar_dir, known_user, nextcloud):
+        from PIL import Image
+
+        exif = Image.Exif()
+        exif[0x0112] = 6  # rotated 90° clockwise
+        (avatar_dir / "alice.jpg").write_bytes(
+            self._image("JPEG", size=(40, 20), exif=exif.tobytes())
+        )
+        assert self._open(self._get("alice").body).size == (20, 40)
+
+    def test_non_raster_content_is_refused(self, avatar_dir, known_user, nextcloud):
+        nextcloud.return_value = Mock(content=b"<svg></svg>")
+        assert self._get("alice").status_code == 404
+
+    def test_no_photo_anywhere_is_a_404(self, avatar_dir, known_user, nextcloud):
+        assert self._get("alice").status_code == 404
 
     def test_path_separators_never_leave_the_folder(self, avatar_dir):
         from app.services.config import AvatarConfig
@@ -516,3 +554,14 @@ class TestMemberAvatar:
         (avatar_dir.parent / "secret.jpg").write_bytes(b"x")
         assert fetcher.stored_avatar("../secret") is None
         assert fetcher.stored_avatar("") is None
+
+
+class TestAvatarFiles:
+    def test_written_atomically_without_leftovers(self, tmp_path):
+        from app.services.avatar_fetcher import write_atomically
+
+        target = tmp_path / "alice.jpg"
+        write_atomically(target, b"one")
+        write_atomically(target, b"two")
+        assert target.read_bytes() == b"two"
+        assert [p.name for p in tmp_path.iterdir()] == ["alice.jpg"]
