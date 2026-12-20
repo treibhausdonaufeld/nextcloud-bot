@@ -154,8 +154,6 @@ class TestMemberRows:
 
         assert rows["carol"]["active"] is False
         assert rows["carol"]["roles"] == []
-        assert rows["carol"]["past_count"] == 1
-        assert rows["alice"]["past_count"] == 0
 
     def test_a_retired_group_no_longer_grants_a_current_role(self, groups):
         # The group keeps its last membership, but it does not exist any more

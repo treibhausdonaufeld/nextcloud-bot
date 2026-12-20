@@ -1759,9 +1759,11 @@ mark {
   color: var(--pico-muted-color);
 }
 
+/* "(Top 10)" behind the member's name on /members — plain text, no link */
 .member-top {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  color: var(--pico-muted-color);
 }
 
 /* Contact details (address, phone, email) in the member dialog */

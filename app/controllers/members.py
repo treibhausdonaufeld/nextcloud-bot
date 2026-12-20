@@ -129,10 +129,6 @@ def member_rows(
     leaves = MemberLeave.current_by_user()
 
     history = GroupRole.all_rows()
-    past_counts: dict[str, int] = {}
-    for row in history:
-        if row.end_date is not None:
-            past_counts[row.username] = past_counts.get(row.username, 0) + 1
 
     current_by_user: dict[str, list[dict]] = {}
     for assignment in assignments:
@@ -175,7 +171,6 @@ def member_rows(
                 "displayname": displayname,
                 "active": username in members,
                 "roles": roles,
-                "past_count": past_counts.get(username, 0),
                 "top": top,
                 "top_display": f"Top {top}" if top else "",
             }
