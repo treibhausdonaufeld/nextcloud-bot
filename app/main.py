@@ -22,7 +22,12 @@ from app.controllers.api import (
 from app.controllers.dashboard import search_results
 from app.controllers.groups import group_detail, groups_graph, groups_page
 from app.controllers.logbook import index, logbook_page
-from app.controllers.members import member_detail, members_page, role_detail
+from app.controllers.members import (
+    member_avatar,
+    member_detail,
+    members_page,
+    role_detail,
+)
 from app.controllers.mentions import (
     mention_user_detail,
     mentions_page,
@@ -109,6 +114,7 @@ app = Ravyn(
         Gateway(handler=logbook_page),
         Gateway(handler=members_page),
         Gateway(handler=member_detail),
+        Gateway(handler=member_avatar),
         Gateway(handler=role_detail),
         Gateway(handler=rooms_page),
         Gateway(handler=mentions_page),

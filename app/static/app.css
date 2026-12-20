@@ -1779,3 +1779,22 @@ mark {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* Member dialog: Nextcloud profile photo next to the name */
+.member-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.member-header h3 {
+  margin: 0;
+}
+.member-avatar {
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--pico-muted-border-color);
+}

@@ -24,6 +24,7 @@ class AvatarResult(NamedTuple):
 
 class AvatarFetcher:
     NEXTCLOUD_AVATAR_URL = "/index.php/avatar/{username}/200?v=1'"
+    REQUEST_TIMEOUT = 10
     AUTHENTIK_USERS_URL = "/api/v3/core/users/"
 
     config: AvatarConfig
@@ -42,6 +43,18 @@ class AvatarFetcher:
             base_folder.mkdir(parents=True)
 
         return base_folder
+
+    def stored_avatar(self, username: str) -> Optional[Path]:
+        """Path of the JPEG the worker stored for `username`, if there is one.
+
+        Usernames containing path separators never resolve, so the lookup
+        cannot leave the avatar folder.
+        """
+        if not username or "/" in username or "\\" in username or ".." in username:
+            return None
+        folder = Path(settings.avatar_folder or self.config.avatar_folder)
+        path = folder / f"{username}.jpg"
+        return path if path.is_file() else None
 
     def fetch_images(self, nc_users: NCUserList):
         logger.debug("Fetching missing avatar images")
@@ -188,6 +201,7 @@ class AvatarFetcher:
                     settings.nextcloud.admin_password,
                 ),
                 headers={"OCS-APIRequest": "true"},
+                timeout=self.REQUEST_TIMEOUT,
             )
             response.raise_for_status()
 

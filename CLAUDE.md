@@ -103,6 +103,11 @@ iteration (which would also skip the authentik sync and page parsing).
 `/members` shows a Top column, a Top filter and the member dialog shows the
 Top, its configured floor, the contact details (full address, phone as a
 `tel:` link, email as a `mailto:` link) and the person's authentik groups.
+The member dialog also shows the profile photo: `/members/avatar/{username}`
+(`member_avatar()` in `app/controllers/members.py`) serves the JPEG the
+worker's `AvatarFetcher` stored in the avatar folder and otherwise fetches it
+live from Nextcloud with the admin login (raster images only, known users
+only); the `<img>` removes itself when there is none.
 Both external API views carry `top`.
 
 Residents of a Top on `/rooms` are every _active_ user with an address, not
