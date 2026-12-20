@@ -56,9 +56,7 @@ def _message(
 ) -> Template:
     return Template(
         name="auth_message.html",
-        context=template_context(
-            request, title=title, message=message, retry=retry
-        ),
+        context=template_context(request, title=title, message=message, retry=retry),
         status_code=status_code,
         headers=NO_STORE,
     )
