@@ -6,7 +6,11 @@ opens their full role history, clicking a role badge lists everyone who holds
 or held that role — both from the `GroupRole` history table.
 """
 
+import base64
 import logging
+import threading
+import time
+
 from ravyn import Request, Template, get
 from ravyn.responses import Response
 
@@ -16,7 +20,7 @@ from app.models import Group, GroupRole, MemberLeave, NCUserList
 from app.models.base import format_date
 from app.models.group_role import ROLE_FIELDS, ROLES
 from app.services.avatar_fetcher import AvatarFetcher, to_jpeg
-from app.services.config import bot_config
+from app.services.config import AvatarConfig, bot_config
 from app.services.rooms import floor_for_top, floor_label, room_key, top_sort_key
 from app.settings import _
 
@@ -344,6 +348,7 @@ def member_detail(request: Request, username: str) -> Template:
             email=(getattr(user, "email", "") if user else "") or "",
             authentik_groups=(getattr(user, "authentik_groups", []) if user else [])
             or [],
+            avatar=avatar_data_uri(username) if user else "",
             current_roles=current,
             past_roles=past,
             current_leave=current_leave,
@@ -362,6 +367,19 @@ def _not_found() -> Response:
     return Response(content=b"Not found", status_code=404, media_type="text/plain")
 
 
+def _avatar_config() -> AvatarConfig:
+    """The bot config's avatar settings, or the defaults if it cannot load.
+
+    Showing a photo must not depend on the Nextcloud config page being
+    reachable at that moment.
+    """
+    try:
+        return bot_config.avatare
+    except Exception as e:
+        logger.warning("Bot config unavailable, using default avatar settings: %s", e)
+        return AvatarConfig()
+
+
 def _avatar_jpeg(username: str) -> bytes | None:
     """The user's profile photo as a complete, upright JPEG, or None.
 
@@ -371,7 +389,8 @@ def _avatar_jpeg(username: str) -> bytes | None:
     always receives a fully decodable JPEG — never SVG, never a truncated
     file and never whatever format the upstream content-type claims.
     """
-    fetcher = AvatarFetcher(bot_config.avatare)
+    config = _avatar_config()
+    fetcher = AvatarFetcher(config)
     stored = fetcher.stored_avatar(username)
     if stored is not None:
         try:
@@ -379,16 +398,52 @@ def _avatar_jpeg(username: str) -> bytes | None:
         except Exception as e:
             logger.warning("Stored avatar of %s is unreadable: %s", username, e)
 
-    if "nextcloud" not in bot_config.avatare.avatar_sources:
+    if "nextcloud" not in config.avatar_sources:
         return None
+    return _live_avatar(fetcher, username)
+
+
+# Live Nextcloud fetches (users without a stored file) are remembered for a
+# while, so reopening the dialog does not wait for Nextcloud again; a miss is
+# remembered for a shorter time so a newly uploaded photo shows up soon.
+_LIVE_AVATAR_TTL = 3600
+_LIVE_MISS_TTL = 600
+_live_avatars: dict[str, tuple[float, bytes | None]] = {}
+_live_lock = threading.Lock()
+
+
+def _live_avatar(fetcher: AvatarFetcher, username: str) -> bytes | None:
+    now = time.monotonic()
+    with _live_lock:
+        cached = _live_avatars.get(username)
+    if cached is not None and cached[0] > now:
+        return cached[1]
     result = fetcher._fetch_from_nextcloud(username)
-    if result is None:
-        return None
-    try:
-        return to_jpeg(result.content)
-    except Exception as e:
-        logger.warning("Nextcloud avatar of %s is unreadable: %s", username, e)
-        return None
+    content: bytes | None = None
+    if result is not None:
+        try:
+            content = to_jpeg(result.content)
+        except Exception as e:
+            logger.warning("Nextcloud avatar of %s is unreadable: %s", username, e)
+    ttl = _LIVE_AVATAR_TTL if content else _LIVE_MISS_TTL
+    with _live_lock:
+        _live_avatars[username] = (now + ttl, content)
+    return content
+
+
+def avatar_data_uri(username: str) -> str:
+    """The profile photo as a `data:` URI for the member dialog, or "".
+
+    Embedding the photo in the dialog's own htmx response means the browser
+    needs no second request for it — a separate image request can be
+    intercepted on the way (an SSO proxy redirecting it to the login page,
+    which the browser then blocks), while the dialog request demonstrably
+    gets through.
+    """
+    content = _avatar_jpeg(username)
+    if not content:
+        return ""
+    return "data:image/jpeg;base64," + base64.b64encode(content).decode("ascii")
 
 
 @get("/members/avatar/{username}")

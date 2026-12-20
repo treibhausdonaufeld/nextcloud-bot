@@ -466,6 +466,7 @@ class TestMemberAvatar:
         with (
             patch.object(settings, "avatar_folder", str(tmp_path)),
             patch.object(members_controller, "bot_config", config),
+            patch.dict(members_controller._live_avatars, clear=True),
         ):
             yield tmp_path
 
@@ -544,6 +545,40 @@ class TestMemberAvatar:
 
     def test_no_photo_anywhere_is_a_404(self, avatar_dir, known_user, nextcloud):
         assert self._get("alice").status_code == 404
+
+    def test_the_dialog_embeds_the_photo_as_data_uri(
+        self, avatar_dir, known_user, nextcloud
+    ):
+        import base64
+
+        (avatar_dir / "alice.jpg").write_bytes(self._image("JPEG"))
+        uri = members_controller.avatar_data_uri("alice")
+        assert uri.startswith("data:image/jpeg;base64,")
+        decoded = base64.b64decode(uri.split(",", 1)[1])
+        assert self._open(decoded).format == "JPEG"
+
+    def test_no_photo_embeds_nothing(self, avatar_dir, known_user, nextcloud):
+        assert members_controller.avatar_data_uri("alice") == ""
+
+    def test_live_fetches_are_cached(self, avatar_dir, known_user, nextcloud):
+        nextcloud.return_value = Mock(content=self._image("PNG"))
+        first = members_controller.avatar_data_uri("alice")
+        second = members_controller.avatar_data_uri("alice")
+        assert first and first == second
+        nextcloud.assert_called_once_with("alice")
+
+    def test_a_missing_bot_config_falls_back_to_defaults(self, tmp_path, known_user):
+        class Broken:
+            @property
+            def avatare(self):
+                raise ValueError("config page not found")
+
+        (tmp_path / "alice.jpg").write_bytes(self._image("JPEG"))
+        with (
+            patch.object(settings, "avatar_folder", str(tmp_path)),
+            patch.object(members_controller, "bot_config", Broken()),
+        ):
+            assert self._get("alice").status_code == 200
 
     def test_path_separators_never_leave_the_folder(self, avatar_dir):
         from app.services.config import AvatarConfig
