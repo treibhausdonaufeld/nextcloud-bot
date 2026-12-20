@@ -119,6 +119,19 @@ upright by its EXIF orientation, transparency laid onto white, re-encoded as
 JPEG. The worker writes avatars with `write_atomically()` so the endpoint
 never reads a half-written file. The dialog shows it round at the right edge
 next to the close button, or not at all when there is none.
+Generated stand-ins are never shown: Nextcloud's initials avatar
+(`X-NC-IsCustomAvatar: 0`) and authentik's `user_default` picture come back as
+`AvatarResult(is_placeholder=True)`, `_fetch_raw_avatar()` keeps looking in the
+next source for a real photo, and the worker still stores a placeholder (other
+consumers of the folder may expect a file) but records it in
+`originals/<user>.placeholder`, which makes `stored_avatar()` return None.
+`avatar_data_uri()` is then None — no image, not a placeholder — just like for
+users without a Nextcloud account or whose photo failed to load. The `/members`
+list shows a 48 px centre-cropped thumbnail (`to_thumbnail()`,
+`avatar_thumb_uri()`, cached per file mtime) as a 1em circle before the name,
+also as `data:` URI; it only uses the stored file or an earlier live fetch, so
+the list never waits for Nextcloud. The worker refreshes avatars on every
+iteration (`sleep_minutes`); `avatare.avatar_refresh_seconds` is not used.
 Both external API views carry `top`.
 
 Residents of a Top on `/rooms` are every _active_ user with an address, not

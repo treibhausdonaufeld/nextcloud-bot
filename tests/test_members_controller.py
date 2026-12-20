@@ -9,9 +9,28 @@ from app.models.group import Group
 from app.models.group_role import GroupRole
 from app.models.member_leave import MemberLeave
 from app.models.user import NCUser
+from app.services.avatar_fetcher import AvatarResult
 from app.settings import settings
 
 JAN = 1735689600  # 2025-01-01
+
+
+@pytest.fixture(autouse=True)
+def avatar_settings(tmp_path_factory):
+    """Keep the avatar lookups of every test away from the real bot config
+    (which would try to load from the database) and from a real folder."""
+    from app.services.config import AvatarConfig
+
+    folder = tmp_path_factory.mktemp("no-avatars")
+    with (
+        patch.object(members_controller, "bot_config", Mock(avatare=AvatarConfig())),
+        patch.object(settings, "avatar_folder", str(folder)),
+        patch.dict(members_controller._live_avatars, clear=True),
+        patch.dict(members_controller._thumbs, clear=True),
+    ):
+        yield
+
+
 FEB = 1738368000  # 2025-02-01
 MAR = 1740787200  # 2025-03-01
 FAR_FUTURE = 1893456000  # 2030-01-01
@@ -506,7 +525,9 @@ class TestMemberAvatar:
     ):
         whole = self._image("JPEG", size=(64, 64))
         (avatar_dir / "alice.jpg").write_bytes(whole[: len(whole) // 2])
-        nextcloud.return_value = Mock(content=self._image("PNG", size=(64, 64)))
+        nextcloud.return_value = AvatarResult(
+            content=self._image("PNG", size=(64, 64)), extra_names=[]
+        )
         response = self._get("alice")
         nextcloud.assert_called_once_with("alice")
         assert response.status_code == 200
@@ -515,7 +536,9 @@ class TestMemberAvatar:
     def test_nextcloud_pngs_are_converted_to_jpeg(
         self, avatar_dir, known_user, nextcloud
     ):
-        nextcloud.return_value = Mock(content=self._image("PNG"))
+        nextcloud.return_value = AvatarResult(
+            content=self._image("PNG"), extra_names=[]
+        )
         response = self._get("alice")
         assert response.media_type == "image/jpeg"
         assert self._open(response.body).format == "JPEG"
@@ -523,8 +546,9 @@ class TestMemberAvatar:
     def test_transparency_becomes_white_not_black(
         self, avatar_dir, known_user, nextcloud
     ):
-        nextcloud.return_value = Mock(
-            content=self._image("PNG", mode="RGBA", color=(0, 0, 0, 0))
+        nextcloud.return_value = AvatarResult(
+            content=self._image("PNG", mode="RGBA", color=(0, 0, 0, 0)),
+            extra_names=[],
         )
         pixel = self._open(self._get("alice").body).getpixel((1, 1))
         assert min(pixel) > 240
@@ -540,7 +564,7 @@ class TestMemberAvatar:
         assert self._open(self._get("alice").body).size == (20, 40)
 
     def test_non_raster_content_is_refused(self, avatar_dir, known_user, nextcloud):
-        nextcloud.return_value = Mock(content=b"<svg></svg>")
+        nextcloud.return_value = AvatarResult(content=b"<svg></svg>", extra_names=[])
         assert self._get("alice").status_code == 404
 
     def test_no_photo_anywhere_is_a_404(self, avatar_dir, known_user, nextcloud):
@@ -558,10 +582,12 @@ class TestMemberAvatar:
         assert self._open(decoded).format == "JPEG"
 
     def test_no_photo_embeds_nothing(self, avatar_dir, known_user, nextcloud):
-        assert members_controller.avatar_data_uri("alice") == ""
+        assert members_controller.avatar_data_uri("alice") is None
 
     def test_live_fetches_are_cached(self, avatar_dir, known_user, nextcloud):
-        nextcloud.return_value = Mock(content=self._image("PNG"))
+        nextcloud.return_value = AvatarResult(
+            content=self._image("PNG"), extra_names=[]
+        )
         first = members_controller.avatar_data_uri("alice")
         second = members_controller.avatar_data_uri("alice")
         assert first and first == second
@@ -579,6 +605,30 @@ class TestMemberAvatar:
             patch.object(members_controller, "bot_config", Broken()),
         ):
             assert self._get("alice").status_code == 200
+
+    def test_a_live_placeholder_is_not_shown(self, avatar_dir, known_user, nextcloud):
+        nextcloud.return_value = AvatarResult(
+            content=self._image("PNG"), extra_names=[], is_placeholder=True
+        )
+        assert members_controller.avatar_data_uri("alice") is None
+        assert self._get("alice").status_code == 404
+
+    def test_a_stored_placeholder_is_not_shown(self, avatar_dir, known_user, nextcloud):
+        (avatar_dir / "alice.jpg").write_bytes(self._image("JPEG"))
+        (avatar_dir / "originals").mkdir()
+        (avatar_dir / "originals" / "alice.placeholder").touch()
+        assert members_controller.avatar_data_uri("alice") is None
+        # the worker already knows there is nothing better: no live fetch
+        nextcloud.assert_not_called()
+
+    def test_the_list_gets_a_tiny_thumbnail(self, avatar_dir, known_user):
+        (avatar_dir / "alice.jpg").write_bytes(self._image("JPEG", size=(200, 120)))
+        uri = members_controller.avatar_thumb_uri("alice")
+        import base64
+
+        thumb = self._open(base64.b64decode(uri.split(",", 1)[1]))
+        assert thumb.size == (48, 48)
+        assert members_controller.avatar_thumb_uri("bob") is None
 
     def test_path_separators_never_leave_the_folder(self, avatar_dir):
         from app.services.config import AvatarConfig
@@ -598,3 +648,72 @@ class TestAvatarFiles:
         write_atomically(target, b"two")
         assert target.read_bytes() == b"two"
         assert [p.name for p in tmp_path.iterdir()] == ["alice.jpg"]
+
+
+class TestAvatarPlaceholders:
+    """Generated stand-ins (Nextcloud initials, authentik default) are no photo."""
+
+    @staticmethod
+    def _fetcher(tmp_path, sources=("nextcloud", "authentik")):
+        from app.services.avatar_fetcher import AvatarFetcher
+        from app.services.config import AvatarConfig
+
+        return AvatarFetcher(
+            AvatarConfig(avatar_folder=str(tmp_path), avatar_sources=list(sources))
+        )
+
+    def test_nextcloud_generated_avatar_is_flagged(self, tmp_path):
+        fetcher = self._fetcher(tmp_path)
+        response = Mock(
+            content=b"png",
+            headers={"Content-Type": "image/png", "X-NC-IsCustomAvatar": "0"},
+        )
+        with (
+            patch.object(settings.nextcloud, "base_url", "https://nc.test"),
+            patch("app.services.avatar_fetcher.requests.get", return_value=response),
+        ):
+            assert fetcher._fetch_from_nextcloud("alice").is_placeholder is True
+            response.headers["X-NC-IsCustomAvatar"] = "1"
+            assert fetcher._fetch_from_nextcloud("alice").is_placeholder is False
+
+    def test_a_real_photo_in_a_later_source_beats_a_placeholder(self, tmp_path):
+        fetcher = self._fetcher(tmp_path)
+        placeholder = AvatarResult(b"initials", [], is_placeholder=True)
+        photo = AvatarResult(b"photo", [])
+        with (
+            patch.object(fetcher, "_fetch_from_nextcloud", return_value=placeholder),
+            patch.object(fetcher, "_fetch_from_authentik", return_value=photo),
+        ):
+            assert fetcher._fetch_raw_avatar("alice") is photo
+        with (
+            patch.object(fetcher, "_fetch_from_nextcloud", return_value=placeholder),
+            patch.object(fetcher, "_fetch_from_authentik", return_value=None),
+        ):
+            assert fetcher._fetch_raw_avatar("alice") is placeholder
+
+    def test_the_worker_marks_and_unmarks_placeholders(self, tmp_path):
+        from io import BytesIO
+
+        from PIL import Image
+
+        def png(color):
+            buf = BytesIO()
+            Image.new("RGB", (8, 8), color).save(buf, "PNG")
+            return buf.getvalue()
+
+        fetcher = self._fetcher(tmp_path)
+        user = NCUser(username="alice")
+        placeholder = AvatarResult(png("grey"), [], is_placeholder=True)
+        with patch.object(settings, "avatar_folder", str(tmp_path)):
+            with patch.object(fetcher, "_fetch_raw_avatar", return_value=placeholder):
+                fetcher.fetch_avatar(user)
+            # still stored for other consumers of the folder, but flagged
+            assert (tmp_path / "alice.jpg").exists()
+            assert fetcher.is_placeholder("alice")
+            assert fetcher.stored_avatar("alice") is None
+
+            photo = AvatarResult(png("red"), [])
+            with patch.object(fetcher, "_fetch_raw_avatar", return_value=photo):
+                fetcher.fetch_avatar(user)
+            assert not fetcher.is_placeholder("alice")
+            assert fetcher.stored_avatar("alice") == tmp_path / "alice.jpg"

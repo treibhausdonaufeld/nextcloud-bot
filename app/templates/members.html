@@ -56,6 +56,7 @@
           {% for member in members %}
             <tr>
               <td>
+                {% if member.avatar %}<img class="member-avatar-tiny" src="{{ member.avatar }}" alt="" />{% endif %}
                 <a
                   href="#detail"
                   hx-get="/members/user/{{ member.username | urlencode }}"
