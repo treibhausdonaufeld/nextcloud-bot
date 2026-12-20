@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Optional
 
 import sentry_sdk
-from pydantic import BaseModel, HttpUrl, model_validator
+from pydantic import BaseModel, HttpUrl, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sentry_sdk.integrations.logging import LoggingIntegration
 
@@ -179,6 +179,54 @@ class NextcloudSettings(BaseModel):
     timeline_page_name: str = "Timeline"
 
 
+class OIDCSettings(BaseModel):
+    """Login through an OpenID Connect provider (e.g. authentik).
+
+    Opt-in: as long as `issuer_url` and `client_id` are unset the app keeps
+    relying on the single-sign-on proxy in front of it and does not check
+    logins itself. Once enabled, every page redirects visitors without a
+    session to the provider; a user who is already signed in there comes
+    straight back without seeing a login form.
+    """
+
+    # The provider's issuer, e.g. https://auth.example.com/application/o/bot/
+    # (`<issuer>/.well-known/openid-configuration` must exist).
+    issuer_url: Optional[HttpUrl] = None
+    client_id: str = ""
+    # Empty for a public client; PKCE is used either way.
+    client_secret: str = ""
+    scopes: str = "openid profile email groups"
+
+    # Claim holding the username: authentik's `preferred_username` is the
+    # same handle the rest of the bot uses (`NCUser.authentik_username`).
+    username_claim: str = "preferred_username"
+    groups_claim: str = "groups"
+
+    # Comma-separated list of provider groups allowed to log in. Empty lets
+    # in everybody the provider authenticates for this client.
+    allowed_groups: str = ""
+
+    # Key for signing the session cookie. Falls back to a value derived
+    # from the client secret; set it explicitly for a public client, or
+    # sessions do not survive a restart.
+    session_secret: str = ""
+    session_max_age_hours: int = 12
+
+    @field_validator("issuer_url", mode="before")
+    @classmethod
+    def empty_issuer_is_unset(cls, value: object) -> object:
+        # compose files pass unset variables as '' — that means "disabled".
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.issuer_url and self.client_id)
+
+    @property
+    def allowed_group_list(self) -> list[str]:
+        return [g.strip() for g in self.allowed_groups.split(",") if g.strip()]
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_nested_delimiter="__")
 
@@ -240,7 +288,14 @@ class Settings(BaseSettings):
     # going through the SSO proxy. Empty disables those two endpoints.
     dashboard_api_token: str = ""
 
+    # Bearer token with read access to everything (env var API_TOKEN):
+    # every `/api/v1/` endpoint (the dashboard ones included) and, while the
+    # OIDC login is enabled, every other page and JSON endpoint as well, so
+    # scripts can read the data without a browser login. Empty disables it.
+    api_token: str = ""
+
     auth: AuthSettings = AuthSettings()
+    oidc: OIDCSettings = OIDCSettings()
     nextcloud: NextcloudSettings = NextcloudSettings()
     matrix: MatrixSettings = MatrixSettings()
     rocketchat: RocketchatSettings = RocketchatSettings()

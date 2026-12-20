@@ -12,6 +12,7 @@ import gettext as gettext_module
 
 from ravyn import Request
 
+from app.auth import current_user
 from app.settings import LOCALES_DIR, available_languages, set_language, settings
 
 _catalogs: dict[str, gettext_module.NullTranslations] = {}
@@ -63,5 +64,6 @@ def template_context(request: Request, **extra) -> dict:
         "available_languages": available_languages,
         "settings": settings,
         "current_path": request.url.path,
+        "current_user": current_user(request),
         **extra,
     }

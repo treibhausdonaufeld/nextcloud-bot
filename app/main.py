@@ -7,9 +7,11 @@ import os
 from pathlib import Path
 
 from ravyn import Gateway, Ravyn, Request, StaticFilesConfig, get
+from lilya.middleware import DefineMiddleware
 from ravyn.core.config.template import TemplateConfig
 from ravyn.responses import RedirectResponse
 
+from app.auth import AuthMiddleware
 from app.controllers.api import (
     api_decisions,
     api_docs,
@@ -18,6 +20,13 @@ from app.controllers.api import (
     api_openapi,
     api_protocols,
     api_rooms,
+)
+from app.controllers.auth import (
+    auth_callback,
+    auth_logged_out,
+    auth_login,
+    auth_logout,
+    auth_me,
 )
 from app.controllers.dashboard import search_results
 from app.controllers.groups import group_detail, groups_graph, groups_page
@@ -94,6 +103,11 @@ app = Ravyn(
     routes=[
         Gateway(handler=health),
         Gateway(handler=switch_language),
+        Gateway(handler=auth_login),
+        Gateway(handler=auth_callback),
+        Gateway(handler=auth_logout),
+        Gateway(handler=auth_logged_out),
+        Gateway(handler=auth_me),
         Gateway(handler=api_groups),
         Gateway(handler=api_members),
         Gateway(handler=api_rooms),
@@ -124,6 +138,9 @@ app = Ravyn(
     static_files_config=StaticFilesConfig(
         path="/static", directory=BASE_DIR / "static"
     ),
+    # Enforces the OIDC login (or the API token) once OIDC__ISSUER_URL and
+    # OIDC__CLIENT_ID are set; a no-op otherwise.
+    middleware=[DefineMiddleware(AuthMiddleware)],
     on_startup=[on_startup],
     on_shutdown=[on_shutdown],
     enable_openapi=False,

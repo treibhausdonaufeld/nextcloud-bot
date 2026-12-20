@@ -122,6 +122,25 @@ body {
   margin-top: auto;
 }
 
+.sidebar-user {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-top: auto;
+  margin-bottom: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.sidebar-user + .sidebar-lang {
+  margin-top: 0;
+}
+
+.sidebar-user-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .sidebar-lang select {
   margin-bottom: 0;
 }

@@ -13,10 +13,10 @@
   <section class="api-auth">
     <h2>{{ _("Access") }}</h2>
     <p>
-      {{ _("This API uses the same single sign-on as the rest of the application. Anyone who can access this deployment can read the current assignments.") }}
+      {{ _("In the browser this API uses your login, like the rest of the application. Scripts and other tools send the token configured as API_TOKEN instead, as an Authorization: Bearer header; it gives read access to every endpoint and page.") }}
     </p>
     <p>
-      {{ _("The Dashboard API endpoints (decisions and protocols) are meant for the dashboard backend: they require the bearer token configured as DASHBOARD_API_TOKEN and cannot be tried out here.") }}
+      {{ _("The Dashboard API endpoints (decisions and protocols) always require a bearer token, either DASHBOARD_API_TOKEN or API_TOKEN, and cannot be tried out here.") }}
     </p>
   </section>
 
@@ -31,8 +31,8 @@
           </h3>
           <p><strong>{{ operation.summary }}</strong></p>
           <p>{{ operation.description }}</p>
-          {% if operation.security %}
-          <p><em>{{ _("Requires the dashboard bearer token.") }}</em></p>
+          {% if operation['x-token-only'] %}
+          <p><em>{{ _("Requires the dashboard bearer token or the API token.") }}</em></p>
           {% else %}
           <button type="button" data-api-try data-path="{{ path }}" data-method="{{ method }}">
             {{ _("Try it out") }}
@@ -56,8 +56,9 @@
 
   <section>
     <h2>{{ _("Example") }}</h2>
-    <pre><code>curl {{ base_url }}/api/v1/groups
-curl "{{ base_url }}/api/v1/rooms?kind=community"
+    <pre><code>curl -H "Authorization: Bearer $API_TOKEN" {{ base_url }}/api/v1/groups
+curl -H "Authorization: Bearer $API_TOKEN" "{{ base_url }}/api/v1/rooms?kind=community"
+curl -H "Authorization: Bearer $API_TOKEN" "{{ base_url }}/api/v1/decisions?limit=50"
 curl -H "Authorization: Bearer $DASHBOARD_API_TOKEN" "{{ base_url }}/api/v1/decisions?limit=5"
 curl -H "Authorization: Bearer $DASHBOARD_API_TOKEN" "{{ base_url }}/api/v1/protocols?group=AG%20Struktur"</code></pre>
   </section>

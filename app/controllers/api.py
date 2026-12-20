@@ -1,20 +1,22 @@
 """Read-only API for other tools, plus its browsable documentation.
 
-The organisation endpoints and the docs use the normal web UI access: the
-whole deployment sits behind the single-sign-on proxy, so no additional token
-is required there. The dashboard endpoints (`/api/v1/decisions`,
-`/api/v1/protocols`) are different: they are called by the dashboard backend on
-the bot's internal address and require the dedicated bearer token
-`DASHBOARD_API_TOKEN`. Only the machine-readable data lives below `/api/v1/`.
+The organisation endpoints and the docs use the normal web UI access: a login
+session (OIDC, see `app/auth.py`) or the single-sign-on proxy in front of the
+deployment. While the OIDC login is enabled, the general `API_TOKEN` opens
+them (and every other page) to scripts as `Authorization: Bearer <token>`.
+The dashboard endpoints (`/api/v1/decisions`, `/api/v1/protocols`) always
+check a bearer token themselves — `DASHBOARD_API_TOKEN` or `API_TOKEN` —
+because the dashboard backend calls them on the bot's internal address. Only
+the machine-readable data lives below `/api/v1/`.
 """
 
-import hmac
 from typing import Any
 
 from pydantic import BaseModel
 from ravyn import Request, Template, get
 from ravyn.responses import JSONResponse
 
+from app.auth import bearer_token, is_api_token, token_matches
 from app.i18n import activate, template_context
 from app.services.external_api import (
     API_LIMIT_DEFAULT,
@@ -94,24 +96,20 @@ FALSE_VALUES = {"", "0", "false", "no", "off"}
 
 
 def _dashboard_auth_error(request: Request) -> JSONResponse | None:
-    """None when the request carries the dashboard bearer token.
+    """None when the request carries the dashboard or the general API token.
 
-    The token is compared in constant time. Without a configured token the
+    Tokens are compared in constant time. Without any configured token the
     endpoints are disabled (503) rather than open, so forgetting the secret
     can never expose them on the internal network.
     """
-    expected = settings.dashboard_api_token
-    if not expected:
+    if not settings.dashboard_api_token and not settings.api_token:
         return JSONResponse(
             {"detail": "Dashboard API is not configured"},
             status_code=503,
             headers=NO_STORE,
         )
-    header = request.headers.get("authorization", "") or ""
-    scheme, _sep, token = header.partition(" ")
-    if scheme.lower() != "bearer" or not hmac.compare_digest(
-        token.strip().encode(), expected.encode()
-    ):
+    token = bearer_token(request.headers)
+    if not (token_matches(token, settings.dashboard_api_token) or is_api_token(token)):
         return JSONResponse(
             {"detail": "Invalid or missing bearer token"},
             status_code=401,
@@ -242,6 +240,8 @@ def openapi_spec() -> dict[str, Any]:
         "401": {"description": _("Missing or invalid bearer token")},
         "503": {"description": _("The dashboard token is not configured")},
     }
+    # A login session (or the SSO proxy) or the general API token.
+    organisation_security: list[dict[str, list]] = [{}, {"apiToken": []}]
 
     return {
         "openapi": "3.1.0",
@@ -249,9 +249,10 @@ def openapi_spec() -> dict[str, Any]:
             "title": _("%(name)s external API") % {"name": settings.name},
             "version": "1.0.0",
             "description": _(
-                "Read-only access to the current group and member assignments "
-                "and the room directory. "
-                "Access is controlled by the deployment's single sign-on; "
+                "Read-only access to the current group and member assignments, "
+                "the room directory, decisions and protocols. "
+                "Access requires a login to this deployment or the API token "
+                "configured as API_TOKEN; "
                 "historical data (past roles and leaves) is not exposed."
             ),
         },
@@ -259,20 +260,46 @@ def openapi_spec() -> dict[str, Any]:
         "tags": [
             {
                 "name": "External API",
-                "description": _("Available to anyone who can access this deployment."),
+                "description": _(
+                    "Available to everyone logged in to this deployment, and "
+                    "to scripts with the API token."
+                ),
+            },
+            {
+                "name": "Authentication",
+                "description": _("Who the current request is logged in as."),
             },
             {
                 "name": "Dashboard API",
                 "description": _(
-                    "For the dashboard backend only: requires the bearer token "
-                    "configured as DASHBOARD_API_TOKEN."
+                    "For the dashboard backend and scripts: requires the bearer "
+                    "token configured as DASHBOARD_API_TOKEN or API_TOKEN."
                 ),
             },
         ],
         "paths": {
+            "/auth/me": {
+                "get": {
+                    "tags": ["Authentication"],
+                    "security": organisation_security,
+                    "summary": _("Show the logged-in user"),
+                    "description": _(
+                        "Username, name, email and groups of the user behind "
+                        "the session cookie, as the login provider reported "
+                        "them; via_token is true for requests made with the "
+                        "API token."
+                    ),
+                    "operationId": "current_user",
+                    "responses": {
+                        "200": {"description": _("The logged-in user")},
+                        "401": {"description": _("Not logged in")},
+                    },
+                }
+            },
             "/api/v1/groups": {
                 "get": {
                     "tags": ["External API"],
+                    "security": organisation_security,
                     "summary": _("List all groups with their current members"),
                     "description": _(
                         "Every active group with its emoji from the Collectives "
@@ -292,6 +319,7 @@ def openapi_spec() -> dict[str, Any]:
             "/api/v1/members": {
                 "get": {
                     "tags": ["External API"],
+                    "security": organisation_security,
                     "summary": _("List all members with their current groups"),
                     "description": _(
                         "Every user who belongs to the association with the groups "
@@ -327,6 +355,7 @@ def openapi_spec() -> dict[str, Any]:
             "/api/v1/rooms": {
                 "get": {
                     "tags": ["External API"],
+                    "security": organisation_security,
                     "summary": _(
                         "List all rooms with floor, residents and responsible groups"
                     ),
@@ -374,7 +403,8 @@ def openapi_spec() -> dict[str, Any]:
                         "date has passed."
                     ),
                     "operationId": "list_dashboard_decisions",
-                    "security": [{"dashboardToken": []}],
+                    "security": [{"dashboardToken": []}, {"apiToken": []}],
+                    "x-token-only": True,
                     "parameters": [
                         limit_parameter,
                         group_parameter,
@@ -407,7 +437,8 @@ def openapi_spec() -> dict[str, Any]:
                         "include_future=true, with or without a group filter."
                     ),
                     "operationId": "list_dashboard_protocols",
-                    "security": [{"dashboardToken": []}],
+                    "security": [{"dashboardToken": []}, {"apiToken": []}],
+                    "x-token-only": True,
                     "parameters": [
                         limit_parameter,
                         group_parameter,
@@ -438,7 +469,15 @@ def openapi_spec() -> dict[str, Any]:
                     "type": "http",
                     "scheme": "bearer",
                     "description": _("The DASHBOARD_API_TOKEN of this deployment"),
-                }
+                },
+                "apiToken": {
+                    "type": "http",
+                    "scheme": "bearer",
+                    "description": _(
+                        "The API_TOKEN of this deployment: read access to "
+                        "every endpoint"
+                    ),
+                },
             },
         },
     }

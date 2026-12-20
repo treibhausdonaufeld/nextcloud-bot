@@ -159,6 +159,10 @@ its heading in the group dialog, and appears on the group badges (member, role
 and room lists) through the optional `emoji` argument of the shared badge
 macros.
 
+### Login (OIDC) & API token
+
+`app/auth.py` holds the `AuthMiddleware` (registered in `app/main.py`) and the session helpers; `app/services/oidc.py` is the framework-free OIDC client (discovery + JWKS cached for an hour, authorization-code flow with PKCE, ID token verified with PyJWT against the provider keys — asymmetric algorithms only — plus issuer/audience/expiry/nonce, userinfo merged in, `OIDC__ALLOWED_GROUPS` checked case-insensitively); `app/controllers/auth.py` serves `/auth/login`, `/auth/callback`, `/auth/logout`, `/auth/logged-out` and `/auth/me`. Everything is opt-in via `settings.oidc.enabled` (`OIDC__ISSUER_URL` + `OIDC__CLIENT_ID`); without it the middleware is a no-op and the SSO proxy stays responsible. When enabled, every path except `/health`, `/static/`, `/auth/` and the two self-authenticating dashboard endpoints needs either the session cookie or `API_TOKEN` as bearer: browsers are redirected to `/auth/login?next=…` (which bounces silently through the provider when the user is already signed in there), htmx requests get `401` + `HX-Redirect` to the page in `HX-Current-URL`, everything else a JSON 401. The session is a stateless HMAC-signed cookie (`nb_session`, key from `OIDC__SESSION_SECRET`, else derived from the client secret) holding username/name/email/groups/sub; the login state/nonce/PKCE verifier travel in a 10-minute signed cookie scoped to `/auth`. `current_user(request)` returns that `User` (or the `API_TOKEN_USER` pseudo-user for token requests); `template_context` passes it as `current_user`, which the sidebar shows with a logout link. The redirect URI is built from `PUBLIC_URL` (falling back to the request URL), and `next` only accepts local paths. Note that Ravyn injects its app state into any handler parameter named `state`, so the callback reads the query string directly. `/api/v1/decisions` and `/api/v1/protocols` accept `API_TOKEN` as well as `DASHBOARD_API_TOKEN`.
+
 ### External API
 
 `app/controllers/api.py` serves a read-only OpenAPI 3.1 API for other tools and
@@ -181,8 +185,9 @@ ignored, and retired groups are left out.
 `matrix_room` carries the alias of the room derived from the group name
 (`#ag-struktur:example.com`, via `matrix_rooms.room_alias()`), stays empty
 while Matrix is not configured, and never names one of the extra channels from
-the page. The endpoints carry no auth of their own: the whole deployment sits
-behind the SSO proxy, so everyone who can reach the app can read them. The
+the page. The organisation endpoints carry no auth of their own: the login middleware
+(or the SSO proxy, without OIDC) guards them, and `API_TOKEN` opens them to
+scripts. The
 hand-written spec is served at `/api/openapi.json`, and `/api/docs` renders it
 in `api_docs.html`. Add new endpoints to both the spec helper and the docs page.
 
