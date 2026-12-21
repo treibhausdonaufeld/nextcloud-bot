@@ -13,6 +13,13 @@ ENV PYTHONUNBUFFERED=1 \
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
+# C toolchain for dependencies without a prebuilt wheel for this Python version
+# (e.g. msgspec, pinned below 0.22 by ravyn, ships no cp315 wheels). Builder
+# stage only: the runtime image copies the finished venv and stays compiler-free.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends gcc libc6-dev && \
+    rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Install dependencies first (cached layer, independent of app source changes)
