@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  \n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-13 10:11+0100\n"
+"POT-Creation-Date: 2026-12-20 19:33+0000\n"
 "PO-Revision-Date: 2024-09-15 00:21+0200\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -14,22 +14,71 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Generated-By: Babel 2.19.0\n"
 
+msgid "Number of entries to return"
+msgstr "Anzahl der zurückgegebenen Einträge"
+
+msgid "Only entries of this group (exact name)"
+msgstr "Nur Einträge dieser Gruppe (exakter Name)"
+
+msgid "Invalid query parameter"
+msgstr "Ungültiger Abfrageparameter"
+
+msgid "Missing or invalid bearer token"
+msgstr "Fehlendes oder ungültiges Bearer-Token"
+
+msgid "The dashboard token is not configured"
+msgstr "Das Dashboard-Token ist nicht konfiguriert"
+
 #, python-format
 msgid "%(name)s external API"
 msgstr "Externe API von %(name)s"
 
 msgid ""
-"Read-only access to the current group and member assignments and the room "
-"directory. Access is controlled by the deployment's single sign-on; "
-"historical data (past roles and leaves) is not exposed."
+"Read-only access to the current group and member assignments, the room "
+"directory, decisions and protocols. Access requires a login to this "
+"deployment or the API token configured as API_TOKEN; historical data (past "
+"roles and leaves) is not exposed."
 msgstr ""
 "Schreibgeschützter Zugriff auf die aktuellen Gruppen- und "
-"Mitgliedszuordnungen sowie das Raumverzeichnis. Der Zugriff wird durch das "
-"Single Sign-on der Installation geregelt; historische Daten (frühere Rollen "
-"und Karenzen) werden nicht bereitgestellt."
+"Mitgliedszuordnungen, das Raumverzeichnis, Beschlüsse und Protokolle. Der "
+"Zugriff erfordert eine Anmeldung bei dieser Installation oder das als "
+"API_TOKEN konfigurierte API-Token; historische Daten (frühere Rollen und "
+"Karenzen) werden nicht bereitgestellt."
 
-msgid "Available to anyone who can access this deployment."
-msgstr "Für alle zugänglich, die auf diese Installation zugreifen können."
+msgid ""
+"Available to everyone logged in to this deployment, and to scripts with the "
+"API token."
+msgstr ""
+"Für alle, die bei dieser Installation angemeldet sind, und für Skripte mit "
+"dem API-Token."
+
+msgid "Who the current request is logged in as."
+msgstr "Als wer die aktuelle Anfrage angemeldet ist."
+
+msgid ""
+"For the dashboard backend and scripts: requires the bearer token configured "
+"as DASHBOARD_API_TOKEN or API_TOKEN."
+msgstr ""
+"Für das Dashboard-Backend und Skripte: erfordert das als DASHBOARD_API_TOKEN "
+"oder API_TOKEN konfigurierte Bearer-Token."
+
+msgid "Show the logged-in user"
+msgstr "Angemeldete Person anzeigen"
+
+msgid ""
+"Username, name, email and groups of the user behind the session cookie, as "
+"the login provider reported them; via_token is true for requests made with "
+"the API token."
+msgstr ""
+"Benutzername, Name, E-Mail und Gruppen der Person hinter dem Sitzungs-"
+"Cookie, wie sie der Login-Anbieter gemeldet hat; via_token ist bei Anfragen "
+"mit dem API-Token true."
+
+msgid "The logged-in user"
+msgstr "Die angemeldete Person"
+
+msgid "Not logged in"
+msgstr "Nicht angemeldet"
 
 msgid "List all groups with their current members"
 msgstr "Alle Gruppen mit ihren aktuellen Mitgliedern auflisten"
@@ -59,18 +108,18 @@ msgid ""
 msgstr ""
 "Jede Person, die zur Organisation gehört, mit den Gruppen und Rollen, die "
 "sie derzeit hat, inklusive des Emojis jeder Gruppe und der Authentik-Gruppen "
-"der Person. Das umfasst auch Minderjährige, die nicht auf der Mitgliederseite "
-"aufscheinen. Personen ohne aktuelle Gruppe werden mit einer leeren Liste "
-"ausgegeben. Mit authentik_group=Mitglieder werden nur volle Mitglieder "
-"aufgelistet, mit authentik_group=Minderjährige die Minderjährigen."
+"der Person. Das umfasst auch Minderjährige, die nicht auf der "
+"Mitgliederseite aufscheinen. Personen ohne aktuelle Gruppe werden mit einer "
+"leeren Liste ausgegeben. Mit authentik_group=Mitglieder werden nur volle "
+"Mitglieder aufgelistet, mit authentik_group=Minderjährige die Minderjährigen."
 
 msgid ""
 "Only list users who belong to this authentik group (case-insensitive), e.g. "
 "Mitglieder; authentik_groups works as an alias"
 msgstr ""
-"Nur Personen auflisten, die zu dieser Authentik-Gruppe gehören ("
-"Groß-/Kleinschreibung egal), z. B. Mitglieder; authentik_groups funktioniert "
-"als Alias"
+"Nur Personen auflisten, die zu dieser Authentik-Gruppe gehören (Groß-/"
+"Kleinschreibung egal), z. B. Mitglieder; authentik_groups funktioniert als "
+"Alias"
 
 msgid "Current members and their groups"
 msgstr "Aktuelle Mitglieder und ihre Gruppen"
@@ -103,6 +152,68 @@ msgstr "Konfigurierte Räume"
 
 msgid "Unknown value for kind"
 msgstr "Unbekannter Wert für kind"
+
+msgid "List the newest decisions"
+msgstr "Die neuesten Beschlüsse auflisten"
+
+msgid ""
+"Decisions ordered by decision date (newest first, then by id), as plain text "
+"without markdown. active_only=true leaves out decisions whose valid-until "
+"date has passed."
+msgstr ""
+"Beschlüsse nach Beschlussdatum sortiert (neueste zuerst, danach nach ID), "
+"als reiner Text ohne Markdown. active_only=true lässt Beschlüsse weg, deren "
+"Gültigkeitsdatum abgelaufen ist."
+
+msgid "Leave out expired decisions"
+msgstr "Abgelaufene Beschlüsse weglassen"
+
+msgid "Newest decisions"
+msgstr "Neueste Beschlüsse"
+
+msgid "List the newest protocols"
+msgstr "Die neuesten Protokolle auflisten"
+
+msgid ""
+"Protocols ordered by meeting date (newest first, then by page id). Future "
+"meetings are left out unless include_future=true, with or without a group "
+"filter."
+msgstr ""
+"Protokolle nach Sitzungsdatum sortiert (neueste zuerst, danach nach Seiten-"
+"ID). Zukünftige Sitzungen werden ohne include_future=true weggelassen, mit "
+"oder ohne Gruppenfilter."
+
+msgid "Include protocols of future meetings"
+msgstr "Protokolle zukünftiger Sitzungen einschließen"
+
+msgid "Newest protocols"
+msgstr "Neueste Protokolle"
+
+msgid "The DASHBOARD_API_TOKEN of this deployment"
+msgstr "Das DASHBOARD_API_TOKEN dieser Installation"
+
+msgid "The API_TOKEN of this deployment: read access to every endpoint"
+msgstr "Das API_TOKEN dieser Installation: Lesezugriff auf alle Endpunkte"
+
+msgid "Login is not configured"
+msgstr "Anmeldung ist nicht konfiguriert"
+
+msgid "This deployment does not use the built-in login."
+msgstr "Diese Installation verwendet die eingebaute Anmeldung nicht."
+
+msgid "Login failed"
+msgstr "Anmeldung fehlgeschlagen"
+
+msgid "The login took too long or was started elsewhere. Please try again."
+msgstr ""
+"Die Anmeldung hat zu lange gedauert oder wurde woanders begonnen. Bitte "
+"versuche es erneut."
+
+msgid "Logged out"
+msgstr "Abgemeldet"
+
+msgid "You have been logged out."
+msgstr "Du wurdest abgemeldet."
 
 msgid "No Title"
 msgstr "Kein Titel"
@@ -212,6 +323,39 @@ msgstr "Einwände"
 msgid "Valid until"
 msgstr "Gültig bis"
 
+msgid "The login provider cannot be reached"
+msgstr "Der Login-Anbieter ist nicht erreichbar"
+
+msgid "The login token is signed with an unknown key"
+msgstr "Das Login-Token ist mit einem unbekannten Schlüssel signiert"
+
+msgid "The login provider rejected the login"
+msgstr "Der Login-Anbieter hat die Anmeldung abgelehnt"
+
+msgid "The login provider sent an invalid answer"
+msgstr "Der Login-Anbieter hat eine ungültige Antwort geschickt"
+
+msgid "The login token uses an unsupported signature"
+msgstr "Das Login-Token verwendet eine nicht unterstützte Signatur"
+
+msgid "The login token is invalid"
+msgstr "Das Login-Token ist ungültig"
+
+msgid "The login token does not belong to this login"
+msgstr "Das Login-Token gehört nicht zu dieser Anmeldung"
+
+msgid "The login provider did not send a username"
+msgstr "Der Login-Anbieter hat keinen Benutzernamen geschickt"
+
+msgid "The login provider did not send an ID token"
+msgstr "Der Login-Anbieter hat kein ID-Token geschickt"
+
+msgid "The login provider sent inconsistent user data"
+msgstr "Der Login-Anbieter hat widersprüchliche Benutzerdaten geschickt"
+
+msgid "Your account may not use this application"
+msgstr "Dein Konto darf diese Anwendung nicht verwenden"
+
 #, python-format
 msgid "Floor %(floor)s"
 msgstr "Etage %(floor)s"
@@ -226,15 +370,30 @@ msgid "Access"
 msgstr "Zugriff"
 
 msgid ""
-"This API uses the same single sign-on as the rest of the application. Anyone "
-"who can access this deployment can read the current assignments."
+"In the browser this API uses your login, like the rest of the application. "
+"Scripts and other tools send the token configured as API_TOKEN instead, as "
+"an Authorization: Bearer header; it gives read access to every endpoint and "
+"page."
 msgstr ""
-"Diese API verwendet dasselbe Single Sign-on wie der Rest der Anwendung. "
-"Alle, die auf diese Installation zugreifen können, können die aktuellen "
-"Zuordnungen lesen."
+"Im Browser verwendet diese API deine Anmeldung, wie der Rest der Anwendung. "
+"Skripte und andere Werkzeuge schicken stattdessen das als API_TOKEN "
+"konfigurierte Token als Authorization: Bearer-Header; es gewährt Lesezugriff "
+"auf alle Endpunkte und Seiten."
+
+msgid ""
+"The Dashboard API endpoints (decisions and protocols) always require a "
+"bearer token, either DASHBOARD_API_TOKEN or API_TOKEN, and cannot be tried "
+"out here."
+msgstr ""
+"Die Endpunkte der Dashboard-API (Beschlüsse und Protokolle) erfordern immer "
+"ein Bearer-Token, entweder DASHBOARD_API_TOKEN oder API_TOKEN, und können "
+"hier nicht ausprobiert werden."
 
 msgid "Endpoints"
 msgstr "Endpunkte"
+
+msgid "Requires the dashboard bearer token or the API token."
+msgstr "Erfordert das Dashboard-Bearer-Token oder das API-Token."
 
 msgid "Try it out"
 msgstr "Ausprobieren"
@@ -244,6 +403,9 @@ msgstr "Schemata"
 
 msgid "Example"
 msgstr "Beispiel"
+
+msgid "Log in"
+msgstr "Anmelden"
 
 msgid "Toggle navigation"
 msgstr "Navigation umschalten"
@@ -265,6 +427,9 @@ msgstr "Organigramm"
 
 msgid "Mentions"
 msgstr "Erwähnungen"
+
+msgid "Log out"
+msgstr "Abmelden"
 
 msgid "Language"
 msgstr "Sprache"
@@ -403,9 +568,6 @@ msgstr[1] "%(num)d Mitglieder"
 
 msgid "Current roles"
 msgstr "Aktuelle Rollen"
-
-msgid "Past roles"
-msgstr "Frühere Rollen"
 
 msgid "No longer an active Nextcloud user"
 msgstr "Kein aktiver Nextcloud-Benutzer mehr"
@@ -619,6 +781,10 @@ msgstr "%(start)s bis %(end)s"
 msgid "Nobody has left this group yet."
 msgstr "Bisher hat niemand diese Gruppe verlassen."
 
+#, python-format
+msgid "Profile photo of %(name)s"
+msgstr "Profilfoto von %(name)s"
+
 msgid "Address"
 msgstr "Adresse"
 
@@ -632,10 +798,6 @@ msgid "Authentik groups"
 msgstr "Authentik-Gruppen"
 
 #, python-format
-msgid "Profile photo of %(name)s"
-msgstr "Profilfoto von %(name)s"
-
-#, python-format
 msgid "On leave from %(start)s until %(end)s — unavailable in all groups."
 msgstr "Karenz von %(start)s bis %(end)s – in allen Gruppen nicht verfügbar."
 
@@ -645,6 +807,9 @@ msgstr "Karenz seit %(start)s – in allen Gruppen nicht verfügbar."
 
 msgid "No current roles."
 msgstr "Keine aktuellen Rollen."
+
+msgid "Past roles"
+msgstr "Frühere Rollen"
 
 msgid "No past roles recorded."
 msgstr "Keine früheren Rollen erfasst."
@@ -762,6 +927,27 @@ msgstr "Seiten, die den Benutzer erwähnen"
 #, python-brace-format
 msgid "Total Mentions: {count}"
 msgstr "Erwähnungen insgesamt: {count}"
+
+#~ msgid ""
+#~ "Read-only access to the current group and member assignments and the room "
+#~ "directory. Access is controlled by the deployment's single sign-on; "
+#~ "historical data (past roles and leaves) is not exposed."
+#~ msgstr ""
+#~ "Schreibgeschützter Zugriff auf die aktuellen Gruppen- und "
+#~ "Mitgliedszuordnungen sowie das Raumverzeichnis. Der Zugriff wird durch "
+#~ "das Single Sign-on der Installation geregelt; historische Daten (frühere "
+#~ "Rollen und Karenzen) werden nicht bereitgestellt."
+
+#~ msgid "Available to anyone who can access this deployment."
+#~ msgstr "Für alle zugänglich, die auf diese Installation zugreifen können."
+
+#~ msgid ""
+#~ "This API uses the same single sign-on as the rest of the application. "
+#~ "Anyone who can access this deployment can read the current assignments."
+#~ msgstr ""
+#~ "Diese API verwendet dasselbe Single Sign-on wie der Rest der Anwendung. "
+#~ "Alle, die auf diese Installation zugreifen können, können die aktuellen "
+#~ "Zuordnungen lesen."
 
 #~ msgid ""
 #~ "Every current member with the groups and roles they hold right now, "
@@ -883,53 +1069,21 @@ msgstr "Erwähnungen insgesamt: {count}"
 #~ msgid "Results"
 #~ msgstr "Ergebnisse"
 
-msgid "Number of entries to return"
-msgstr "Anzahl der zurückgegebenen Einträge"
+#~ msgid ""
+#~ "For the dashboard backend only: requires the bearer token configured as "
+#~ "DASHBOARD_API_TOKEN."
+#~ msgstr ""
+#~ "Nur für das Dashboard-Backend: erfordert das als DASHBOARD_API_TOKEN "
+#~ "konfigurierte Bearer-Token."
 
-msgid "Only entries of this group (exact name)"
-msgstr "Nur Einträge dieser Gruppe (exakter Name)"
+#~ msgid ""
+#~ "The Dashboard API endpoints (decisions and protocols) are meant for the "
+#~ "dashboard backend: they require the bearer token configured as "
+#~ "DASHBOARD_API_TOKEN and cannot be tried out here."
+#~ msgstr ""
+#~ "Die Endpunkte der Dashboard-API (Beschlüsse und Protokolle) sind für das "
+#~ "Dashboard-Backend gedacht: Sie erfordern das als DASHBOARD_API_TOKEN "
+#~ "konfigurierte Bearer-Token und können hier nicht ausprobiert werden."
 
-msgid "Invalid query parameter"
-msgstr "Ungültiger Abfrageparameter"
-
-msgid "Missing or invalid bearer token"
-msgstr "Fehlendes oder ungültiges Bearer-Token"
-
-msgid "The dashboard token is not configured"
-msgstr "Das Dashboard-Token ist nicht konfiguriert"
-
-msgid "For the dashboard backend only: requires the bearer token configured as DASHBOARD_API_TOKEN."
-msgstr "Nur für das Dashboard-Backend: erfordert das als DASHBOARD_API_TOKEN konfigurierte Bearer-Token."
-
-msgid "List the newest decisions"
-msgstr "Die neuesten Beschlüsse auflisten"
-
-msgid "Decisions ordered by decision date (newest first, then by id), as plain text without markdown. active_only=true leaves out decisions whose valid-until date has passed."
-msgstr "Beschlüsse nach Beschlussdatum sortiert (neueste zuerst, danach nach ID), als reiner Text ohne Markdown. active_only=true lässt Beschlüsse weg, deren Gültigkeitsdatum abgelaufen ist."
-
-msgid "Leave out expired decisions"
-msgstr "Abgelaufene Beschlüsse weglassen"
-
-msgid "Newest decisions"
-msgstr "Neueste Beschlüsse"
-
-msgid "List the newest protocols"
-msgstr "Die neuesten Protokolle auflisten"
-
-msgid "Protocols ordered by meeting date (newest first, then by page id). Future meetings are left out unless include_future=true, with or without a group filter."
-msgstr "Protokolle nach Sitzungsdatum sortiert (neueste zuerst, danach nach Seiten-ID). Zukünftige Sitzungen werden ohne include_future=true weggelassen, mit oder ohne Gruppenfilter."
-
-msgid "Include protocols of future meetings"
-msgstr "Protokolle zukünftiger Sitzungen einschließen"
-
-msgid "Newest protocols"
-msgstr "Neueste Protokolle"
-
-msgid "The DASHBOARD_API_TOKEN of this deployment"
-msgstr "Das DASHBOARD_API_TOKEN dieser Installation"
-
-msgid "The Dashboard API endpoints (decisions and protocols) are meant for the dashboard backend: they require the bearer token configured as DASHBOARD_API_TOKEN and cannot be tried out here."
-msgstr "Die Endpunkte der Dashboard-API (Beschlüsse und Protokolle) sind für das Dashboard-Backend gedacht: Sie erfordern das als DASHBOARD_API_TOKEN konfigurierte Bearer-Token und können hier nicht ausprobiert werden."
-
-msgid "Requires the dashboard bearer token."
-msgstr "Erfordert das Dashboard-Bearer-Token."
+#~ msgid "Requires the dashboard bearer token."
+#~ msgstr "Erfordert das Dashboard-Bearer-Token."

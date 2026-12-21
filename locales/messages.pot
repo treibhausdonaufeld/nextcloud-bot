@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-13 10:11+0100\n"
+"POT-Creation-Date: 2026-12-20 19:33+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,17 +17,58 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+msgid "Number of entries to return"
+msgstr ""
+
+msgid "Only entries of this group (exact name)"
+msgstr ""
+
+msgid "Invalid query parameter"
+msgstr ""
+
+msgid "Missing or invalid bearer token"
+msgstr ""
+
+msgid "The dashboard token is not configured"
+msgstr ""
+
 #, python-format
 msgid "%(name)s external API"
 msgstr ""
 
 msgid ""
-"Read-only access to the current group and member assignments and the room"
-" directory. Access is controlled by the deployment's single sign-on; "
-"historical data (past roles and leaves) is not exposed."
+"Read-only access to the current group and member assignments, the room "
+"directory, decisions and protocols. Access requires a login to this "
+"deployment or the API token configured as API_TOKEN; historical data "
+"(past roles and leaves) is not exposed."
 msgstr ""
 
-msgid "Available to anyone who can access this deployment."
+msgid ""
+"Available to everyone logged in to this deployment, and to scripts with "
+"the API token."
+msgstr ""
+
+msgid "Who the current request is logged in as."
+msgstr ""
+
+msgid ""
+"For the dashboard backend and scripts: requires the bearer token "
+"configured as DASHBOARD_API_TOKEN or API_TOKEN."
+msgstr ""
+
+msgid "Show the logged-in user"
+msgstr ""
+
+msgid ""
+"Username, name, email and groups of the user behind the session cookie, "
+"as the login provider reported them; via_token is true for requests made "
+"with the API token."
+msgstr ""
+
+msgid "The logged-in user"
+msgstr ""
+
+msgid "Not logged in"
 msgstr ""
 
 msgid "List all groups with their current members"
@@ -82,6 +123,60 @@ msgid "Configured rooms"
 msgstr ""
 
 msgid "Unknown value for kind"
+msgstr ""
+
+msgid "List the newest decisions"
+msgstr ""
+
+msgid ""
+"Decisions ordered by decision date (newest first, then by id), as plain "
+"text without markdown. active_only=true leaves out decisions whose valid-"
+"until date has passed."
+msgstr ""
+
+msgid "Leave out expired decisions"
+msgstr ""
+
+msgid "Newest decisions"
+msgstr ""
+
+msgid "List the newest protocols"
+msgstr ""
+
+msgid ""
+"Protocols ordered by meeting date (newest first, then by page id). Future"
+" meetings are left out unless include_future=true, with or without a "
+"group filter."
+msgstr ""
+
+msgid "Include protocols of future meetings"
+msgstr ""
+
+msgid "Newest protocols"
+msgstr ""
+
+msgid "The DASHBOARD_API_TOKEN of this deployment"
+msgstr ""
+
+msgid "The API_TOKEN of this deployment: read access to every endpoint"
+msgstr ""
+
+msgid "Login is not configured"
+msgstr ""
+
+msgid "This deployment does not use the built-in login."
+msgstr ""
+
+msgid "Login failed"
+msgstr ""
+
+msgid "The login took too long or was started elsewhere. Please try again."
+msgstr ""
+
+msgid "Logged out"
+msgstr ""
+
+msgid "You have been logged out."
 msgstr ""
 
 msgid "No Title"
@@ -179,6 +274,39 @@ msgstr ""
 msgid "Valid until"
 msgstr ""
 
+msgid "The login provider cannot be reached"
+msgstr ""
+
+msgid "The login token is signed with an unknown key"
+msgstr ""
+
+msgid "The login provider rejected the login"
+msgstr ""
+
+msgid "The login provider sent an invalid answer"
+msgstr ""
+
+msgid "The login token uses an unsupported signature"
+msgstr ""
+
+msgid "The login token is invalid"
+msgstr ""
+
+msgid "The login token does not belong to this login"
+msgstr ""
+
+msgid "The login provider did not send a username"
+msgstr ""
+
+msgid "The login provider did not send an ID token"
+msgstr ""
+
+msgid "The login provider sent inconsistent user data"
+msgstr ""
+
+msgid "Your account may not use this application"
+msgstr ""
+
 #, python-format
 msgid "Floor %(floor)s"
 msgstr ""
@@ -193,11 +321,22 @@ msgid "Access"
 msgstr ""
 
 msgid ""
-"This API uses the same single sign-on as the rest of the application. "
-"Anyone who can access this deployment can read the current assignments."
+"In the browser this API uses your login, like the rest of the "
+"application. Scripts and other tools send the token configured as "
+"API_TOKEN instead, as an Authorization: Bearer header; it gives read "
+"access to every endpoint and page."
+msgstr ""
+
+msgid ""
+"The Dashboard API endpoints (decisions and protocols) always require a "
+"bearer token, either DASHBOARD_API_TOKEN or API_TOKEN, and cannot be "
+"tried out here."
 msgstr ""
 
 msgid "Endpoints"
+msgstr ""
+
+msgid "Requires the dashboard bearer token or the API token."
 msgstr ""
 
 msgid "Try it out"
@@ -207,6 +346,9 @@ msgid "Schemas"
 msgstr ""
 
 msgid "Example"
+msgstr ""
+
+msgid "Log in"
 msgstr ""
 
 msgid "Toggle navigation"
@@ -228,6 +370,9 @@ msgid "Organigram"
 msgstr ""
 
 msgid "Mentions"
+msgstr ""
+
+msgid "Log out"
 msgstr ""
 
 msgid "Language"
@@ -366,9 +511,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Current roles"
-msgstr ""
-
-msgid "Past roles"
 msgstr ""
 
 msgid "No longer an active Nextcloud user"
@@ -578,6 +720,10 @@ msgstr ""
 msgid "Nobody has left this group yet."
 msgstr ""
 
+#, python-format
+msgid "Profile photo of %(name)s"
+msgstr ""
+
 msgid "Address"
 msgstr ""
 
@@ -599,6 +745,9 @@ msgid "On leave since %(start)s — unavailable in all groups."
 msgstr ""
 
 msgid "No current roles."
+msgstr ""
+
+msgid "Past roles"
 msgstr ""
 
 msgid "No past roles recorded."
@@ -712,55 +861,4 @@ msgstr ""
 
 #, python-brace-format
 msgid "Total Mentions: {count}"
-msgstr ""
-
-msgid "Number of entries to return"
-msgstr ""
-
-msgid "Only entries of this group (exact name)"
-msgstr ""
-
-msgid "Invalid query parameter"
-msgstr ""
-
-msgid "Missing or invalid bearer token"
-msgstr ""
-
-msgid "The dashboard token is not configured"
-msgstr ""
-
-msgid "For the dashboard backend only: requires the bearer token configured as DASHBOARD_API_TOKEN."
-msgstr ""
-
-msgid "List the newest decisions"
-msgstr ""
-
-msgid "Decisions ordered by decision date (newest first, then by id), as plain text without markdown. active_only=true leaves out decisions whose valid-until date has passed."
-msgstr ""
-
-msgid "Leave out expired decisions"
-msgstr ""
-
-msgid "Newest decisions"
-msgstr ""
-
-msgid "List the newest protocols"
-msgstr ""
-
-msgid "Protocols ordered by meeting date (newest first, then by page id). Future meetings are left out unless include_future=true, with or without a group filter."
-msgstr ""
-
-msgid "Include protocols of future meetings"
-msgstr ""
-
-msgid "Newest protocols"
-msgstr ""
-
-msgid "The DASHBOARD_API_TOKEN of this deployment"
-msgstr ""
-
-msgid "The Dashboard API endpoints (decisions and protocols) are meant for the dashboard backend: they require the bearer token configured as DASHBOARD_API_TOKEN and cannot be tried out here."
-msgstr ""
-
-msgid "Requires the dashboard bearer token."
 msgstr ""

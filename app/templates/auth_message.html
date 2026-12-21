@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} – {{ settings.name }}{% endblock %}
+{% block content %}
+<article class="auth-message">
+  <header>
+    <h1>{{ title }}</h1>
+  </header>
+  <p>{{ message }}</p>
+  {% if retry and settings.oidc.enabled %}
+  <footer>
+    <a href="/auth/login" role="button">{{ _("Log in") }}</a>
+  </footer>
+  {% endif %}
+</article>
+{% endblock %}

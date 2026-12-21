@@ -27,9 +27,10 @@ Other programs can fetch the current group/member assignments over a read-only
 OpenAPI 3.1 API. Only the present is exposed — retired groups, past roles and
 leave history are not part of the response.
 
-The API uses the same single sign-on as the rest of the deployment: whoever
-can reach the application can call the endpoints. No separate token is
-required.
+In the browser the API uses the same login as the rest of the deployment.
+Scripts send the API token instead (`API_TOKEN`, see [Login](#login-oidc)):
+it opens every `/api/v1/` endpoint, the dashboard ones included, and — while
+the built-in OIDC login is enabled — every page and JSON endpoint as well.
 
 The machine endpoints are served under `/api/v1/`:
 
@@ -39,7 +40,7 @@ The machine endpoints are served under `/api/v1/`:
 | `GET /api/v1/members` | Every current member with the groups and roles they currently hold; members without a group are included with an empty list. |
 
 ```bash
-curl https://nc-bot.example.com/api/v1/groups
+curl -H "Authorization: Bearer $API_TOKEN" https://nc-bot.example.com/api/v1/groups
 ```
 
 The interactive documentation is at `/api/docs` (linked as **API** in the
@@ -52,6 +53,43 @@ TODOs:
 - moving pages to Archive after e.g. 12 months?
 - notification about parse-errors of bot-config to channel!
 - temporal suspension of members ("Karenz"), not sure yet how to implement...
+
+## Login (OIDC)
+
+The app can log users in itself through any OpenID Connect provider
+(authentik, Keycloak, …). Once `OIDC__ISSUER_URL` and `OIDC__CLIENT_ID` are
+set, every page sends visitors without a session to the provider; somebody
+already signed in there comes straight back, so opening a page logs in
+automatically. The app then knows who is logged in (name and logout link in
+the sidebar, `GET /auth/me` for scripts). Without these variables nothing
+changes: the deployment keeps relying on the SSO proxy in front of it.
+
+In authentik, create an **OAuth2/OpenID Provider** (confidential client,
+scopes `openid profile email` plus a mapping that adds `groups` if you want to
+restrict access) and an application for it, with the redirect URI
+`https://<PUBLIC_URL>/auth/callback`. Then:
+
+```bash
+PUBLIC_URL=https://log.example.com          # needed to build the redirect URI
+OIDC__ISSUER_URL=https://auth.example.com/application/o/nextcloud-bot/
+OIDC__CLIENT_ID=...
+OIDC__CLIENT_SECRET=...
+OIDC__SESSION_SECRET=$(openssl rand -hex 32)  # signs the session cookie
+# optional:
+OIDC__ALLOWED_GROUPS=Mitglieder,Vorstand     # only these provider groups
+OIDC__SESSION_MAX_AGE_HOURS=12
+OIDC__USERNAME_CLAIM=preferred_username
+API_TOKEN=$(openssl rand -hex 32)            # read access for scripts
+```
+
+The flow is the authorization-code flow with PKCE; the ID token is verified
+against the provider's signing keys (issuer, audience, expiry, nonce). The
+session is a signed, HTTP-only cookie holding the user's claims, so no
+server-side session store is needed. `/auth/logout` clears it and ends the
+provider session too (register `https://<PUBLIC_URL>/auth/logged-out` as
+post-logout redirect URI), otherwise the next page load would log in again.
+When the SSO proxy in front of the app is no longer wanted, remove it once the
+OIDC login works — `/health`, `/static/` and `/auth/` stay public.
 
 ## Run locally
 

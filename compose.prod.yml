@@ -39,6 +39,17 @@ services:
       # the dashboard sends this as bearer token. Empty disables both.
       PUBLIC_URL: 'https://log.example.com'
       DASHBOARD_API_TOKEN: 'long-random-secret'
+      # Read access to every API endpoint (and every page while the OIDC
+      # login is enabled) for scripts. Empty disables it.
+      API_TOKEN: '${API_TOKEN:-}'
+
+      # Built-in OIDC login; leave the issuer empty to keep relying on the
+      # SSO proxy. Redirect URI at the provider: <PUBLIC_URL>/auth/callback
+      OIDC__ISSUER_URL: '${OIDC__ISSUER_URL:-}'
+      OIDC__CLIENT_ID: '${OIDC__CLIENT_ID:-}'
+      OIDC__CLIENT_SECRET: '${OIDC__CLIENT_SECRET:-}'
+      OIDC__SESSION_SECRET: '${OIDC__SESSION_SECRET:-}'
+      OIDC__ALLOWED_GROUPS: '${OIDC__ALLOWED_GROUPS:-}'
 
       # Public Matrix room per group ("AG Struktur" -> #ag-struktur:...),
       # members are invited automatically. Leave the URL/token empty to

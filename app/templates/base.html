@@ -41,6 +41,12 @@
               <li><a href="/api/docs" {% if current_path.startswith('/api') %}aria-current="page"{% endif %}><span class="icon">🔌</span> API</a></li>
             </ul>
           </nav>
+          {% if current_user and not current_user.via_token %}
+          <div class="sidebar-user">
+            <span class="sidebar-user-name" title="{{ current_user.username }}">👤 {{ current_user.display_name }}</span>
+            <a href="/auth/logout" class="sidebar-logout">{{ _("Log out") }}</a>
+          </div>
+          {% endif %}
           <form class="sidebar-lang" action="/lang" method="get">
             <input type="hidden" name="next" value="{{ current_path }}" />
             <select name="code" aria-label="{{ _('Language') }}" onchange="this.form.submit()">

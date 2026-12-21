@@ -387,19 +387,27 @@ class TestHandlers:
 
         assert spec["openapi"] == "3.1.0"
         assert set(spec["paths"]) == {
+            "/auth/me",
             "/api/v1/groups",
             "/api/v1/members",
             "/api/v1/rooms",
             "/api/v1/decisions",
             "/api/v1/protocols",
         }
-        # Only the dashboard endpoints require a token; the organisation
-        # views stay behind the deployment's SSO.
-        assert set(spec["components"]["securitySchemes"]) == {"dashboardToken"}
+        # The organisation views take a login or the API token; the
+        # dashboard endpoints always need one of the two tokens.
+        assert set(spec["components"]["securitySchemes"]) == {
+            "dashboardToken",
+            "apiToken",
+        }
         for path in ("/api/v1/groups", "/api/v1/members", "/api/v1/rooms"):
-            assert "security" not in spec["paths"][path]["get"]
+            operation = spec["paths"][path]["get"]
+            assert operation["security"] == [{}, {"apiToken": []}]
+            assert not operation.get("x-token-only")
         for path in ("/api/v1/decisions", "/api/v1/protocols"):
-            assert spec["paths"][path]["get"]["security"] == [{"dashboardToken": []}]
+            operation = spec["paths"][path]["get"]
+            assert operation["security"] == [{"dashboardToken": []}, {"apiToken": []}]
+            assert operation["x-token-only"] is True
         assert "GroupsResponse" in spec["components"]["schemas"]
         assert "MembersResponse" in spec["components"]["schemas"]
         assert "RoomsResponse" in spec["components"]["schemas"]
