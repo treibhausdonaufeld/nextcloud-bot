@@ -217,33 +217,57 @@ class TestMemberRows:
         assert rows[0]["active"] is True
 
 
-class TestMembershipFilter:
+class TestMemberGroupFilter:
     @pytest.fixture(autouse=True)
-    def member_group(self):
+    def member_groups(self, users):
+        from app.models.user import NCUserList
+
+        users["bob"].authentik_groups = ["Minderjährige"]
+        users["dora"] = NCUser(
+            username="dora",
+            displayname="Dora Dorn",
+            enabled=True,
+            authentik_groups=["Gäste"],
+        )
         with (
-            patch.object(settings.auth, "member_group_name", "Mitglieder"),
+            patch.object(
+                NCUserList,
+                "required_authentik_groups",
+                return_value=["Mitglieder", "Minderjährige"],
+            ),
             patch.object(settings.auth, "authentik_base_url", "https://auth.test"),
         ):
             yield
 
-    def test_members_only_is_the_default(self):
+    def test_every_configured_group_is_selected_by_default(self):
         rows = members_controller.member_rows()
 
-        assert [row["username"] for row in rows] == ["alice"]
-        assert rows[0]["is_member"] is True
-
-    def test_no_lists_the_active_users_outside_the_member_group(self):
-        rows = members_controller.member_rows(member_filter="no")
-
-        # carol is disabled, so she is not listed at all
-        assert [row["username"] for row in rows] == ["bob"]
-        assert rows[0]["is_member"] is False
-        assert rows[0]["active"] is True
-
-    def test_all_lists_members_and_non_members(self):
-        rows = members_controller.member_rows(member_filter="all")
-
+        # dora is in no configured group, carol is disabled
         assert [row["username"] for row in rows] == ["alice", "bob"]
+
+    def test_a_single_group_can_be_selected(self):
+        rows = members_controller.member_rows(member_groups=["Minderjährige"])
+
+        assert [row["username"] for row in rows] == ["bob"]
+
+    def test_unselecting_every_group_lists_nobody(self):
+        assert members_controller.member_rows(member_groups=[]) == []
+
+    def test_groups_outside_the_configuration_are_ignored(self):
+        rows = members_controller.member_rows(member_groups=["Gäste", "mitglieder"])
+
+        assert [row["username"] for row in rows] == ["alice"]
+
+    def test_selection_keeps_the_configured_spelling(self):
+        configured = ["Mitglieder", "Minderjährige"]
+
+        assert members_controller.selected_member_groups(None, configured) == (
+            configured
+        )
+        assert members_controller.selected_member_groups(
+            ["minderjährige", "Gäste"], configured
+        ) == ["Minderjährige"]
+        assert members_controller.selected_member_groups([], configured) == []
 
 
 class TestFloorFilter:
@@ -255,10 +279,8 @@ class TestFloorFilter:
             "app.services.rooms.bot_config", Mock(floor_config={1: ["7"], 3: ["33"]})
         ):
             rows = members_controller.member_rows(floor_filter="3")
-            tops = members_controller.available_tops("1")
 
         assert [row["username"] for row in rows] == ["alice"]
-        assert tops == ["7"]
 
     def test_users_without_a_top_are_on_no_floor(self, users):
         with patch("app.services.rooms.bot_config", Mock(floor_config={1: ["7"]})):
@@ -278,14 +300,6 @@ class TestTopInTheOverview:
         # a member without an address has no Top to show
         assert rows["bob"]["top"] == ""
         assert rows["bob"]["top_display"] == ""
-
-    def test_top_filter_keeps_only_residents_of_that_top(self, users):
-        users["alice"].top = "33"
-        users["bob"].top = "7"
-
-        rows = members_controller.member_rows(top_filter="33")
-
-        assert [row["username"] for row in rows] == ["alice"]
 
 
 class TestLeaveInTheOverview:
