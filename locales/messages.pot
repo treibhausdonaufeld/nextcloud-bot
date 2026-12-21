@@ -886,4 +886,3 @@ msgstr ""
 #, python-brace-format
 msgid "Total Mentions: {count}"
 msgstr ""
-
