@@ -33,10 +33,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Self-hosted Renovate
-        uses: renovatebot/github-action@v48.0.2
+        uses: renovatebot/github-action@v48.0.3
         with:
           # A PAT (secret RENOVATE_TOKEN, classic scope `repo`) is preferred:
           # PRs opened with the built-in GITHUB_TOKEN do not trigger the
