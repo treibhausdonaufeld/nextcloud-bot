@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 19:33+0000\n"
+"POT-Creation-Date: 2026-12-21 19:12+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -482,6 +482,18 @@ msgstr ""
 msgid "Search member"
 msgstr ""
 
+msgid "Membership"
+msgstr ""
+
+msgid "Members only"
+msgstr ""
+
+msgid "Non-members only"
+msgstr ""
+
+msgid "Members and non-members"
+msgstr ""
+
 msgid "Role"
 msgstr ""
 
@@ -489,6 +501,12 @@ msgid "All roles"
 msgstr ""
 
 msgid "Group"
+msgstr ""
+
+msgid "Floor"
+msgstr ""
+
+msgid "All floors"
 msgstr ""
 
 msgid "Top"
@@ -511,6 +529,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Current roles"
+msgstr ""
+
+msgid "Not in the authentik member group"
+msgstr ""
+
+msgid "no member"
 msgstr ""
 
 msgid "No longer an active Nextcloud user"

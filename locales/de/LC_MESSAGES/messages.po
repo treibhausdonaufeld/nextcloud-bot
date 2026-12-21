@@ -928,6 +928,30 @@ msgstr "Seiten, die den Benutzer erwähnen"
 msgid "Total Mentions: {count}"
 msgstr "Erwähnungen insgesamt: {count}"
 
+msgid "Membership"
+msgstr "Mitgliedschaft"
+
+msgid "Members only"
+msgstr "Nur Mitglieder"
+
+msgid "Non-members only"
+msgstr "Nur Nicht-Mitglieder"
+
+msgid "Members and non-members"
+msgstr "Mitglieder und Nicht-Mitglieder"
+
+msgid "Floor"
+msgstr "Etage"
+
+msgid "All floors"
+msgstr "Alle Etagen"
+
+msgid "Not in the authentik member group"
+msgstr "Nicht in der authentik-Mitgliedergruppe"
+
+msgid "no member"
+msgstr "kein Mitglied"
+
 #~ msgid ""
 #~ "Read-only access to the current group and member assignments and the room "
 #~ "directory. Access is controlled by the deployment's single sign-on; "
