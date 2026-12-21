@@ -3,7 +3,7 @@
 ########################################
 # Builder — resolve deps into a venv
 ########################################
-FROM python:3.15-slim AS builder
+FROM python:3.14-slim AS builder
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -12,13 +12,6 @@ ENV PYTHONUNBUFFERED=1 \
     UV_PYTHON_DOWNLOADS=never
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
-
-# C toolchain for dependencies without a prebuilt wheel for this Python version
-# (e.g. msgspec, pinned below 0.22 by ravyn, ships no cp315 wheels). Builder
-# stage only: the runtime image copies the finished venv and stays compiler-free.
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends gcc libc6-dev && \
-    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
@@ -35,7 +28,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 ########################################
 # Runtime — minimal, non-root
 ########################################
-FROM python:3.15-slim AS runtime
+FROM python:3.14-slim AS runtime
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

@@ -21,6 +21,11 @@
       "groupName": "all dependencies",
       "groupSlug": "all",
       "matchPackageNames": ["*"]
+    },
+    {
+      "description": "Hold Python at 3.14 for now (.python-version and the Docker base image): msgspec <0.22, pinned by ravyn, has no 3.15 wheels. Remove once ravyn allows a newer msgspec.",
+      "matchDepNames": ["python"],
+      "allowedVersions": "<3.15"
     }
   ]
 }
