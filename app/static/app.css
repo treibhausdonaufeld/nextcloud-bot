@@ -445,6 +445,25 @@ mark {
   padding-block: 0.45rem;
 }
 
+/* Multi-select of the authentik member groups on /members: a Pico dropdown
+   holding one checkbox per group, sized like the selects next to it. */
+.toolbar-filters .member-group-filter {
+  margin-bottom: 0;
+  min-width: 10rem;
+  font-size: 0.9rem;
+}
+
+.toolbar-filters details.member-group-filter summary:not([role="button"]) {
+  height: auto;
+  color: var(--pico-color);
+  padding-block: 0.45rem;
+  white-space: nowrap;
+}
+
+.toolbar-filters .member-group-filter label {
+  white-space: nowrap;
+}
+
 .toolbar-check {
   display: inline-flex;
   align-items: center;

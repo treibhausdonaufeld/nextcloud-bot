@@ -547,11 +547,7 @@ msgstr "Alle Rollen"
 msgid "Group"
 msgstr "Gruppe"
 
-msgid "Top"
-msgstr "Top"
 
-msgid "All tops"
-msgstr "Alle Tops"
 
 #, python-format
 msgid "Top %(top)s"
@@ -928,17 +924,11 @@ msgstr "Seiten, die den Benutzer erwähnen"
 msgid "Total Mentions: {count}"
 msgstr "Erwähnungen insgesamt: {count}"
 
-msgid "Membership"
-msgstr "Mitgliedschaft"
+msgid "All member groups"
+msgstr "Alle Mitgliedsgruppen"
 
-msgid "Members only"
-msgstr "Nur Mitglieder"
-
-msgid "Non-members only"
-msgstr "Nur Nicht-Mitglieder"
-
-msgid "Members and non-members"
-msgstr "Mitglieder und Nicht-Mitglieder"
+msgid "No member group"
+msgstr "Keine Mitgliedsgruppe"
 
 msgid "Floor"
 msgstr "Etage"
@@ -946,11 +936,7 @@ msgstr "Etage"
 msgid "All floors"
 msgstr "Alle Etagen"
 
-msgid "Not in the authentik member group"
-msgstr "Nicht in der authentik-Mitgliedergruppe"
 
-msgid "no member"
-msgstr "kein Mitglied"
 
 #~ msgid ""
 #~ "Read-only access to the current group and member assignments and the room "
@@ -1111,3 +1097,15 @@ msgstr "kein Mitglied"
 
 #~ msgid "Requires the dashboard bearer token."
 #~ msgstr "Erfordert das Dashboard-Bearer-Token."
+
+#~ msgid "Not in the authentik member group"
+#~ msgstr "Nicht in der authentik-Mitgliedergruppe"
+
+#~ msgid "no member"
+#~ msgstr "kein Mitglied"
+
+#~ msgid "All tops"
+#~ msgstr "Alle Tops"
+
+#~ msgid "Top"
+#~ msgstr "Top"
