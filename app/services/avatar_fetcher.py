@@ -56,10 +56,32 @@ def write_atomically(path: Path, content: bytes) -> None:
         raise
 
 
+def to_thumbnail(content: bytes, size: int = 48) -> bytes:
+    """A small square JPEG of the photo, cropped to its centre.
+
+    Used for the inline avatars in the member list, where a full photo per
+    row would make the page heavy.
+    """
+    with Image.open(BytesIO(to_jpeg(content))) as image:
+        thumb = ImageOps.fit(image, (size, size), Image.LANCZOS)
+        out = BytesIO()
+        thumb.save(out, "JPEG", quality=80)
+        return out.getvalue()
+
+
 class AvatarResult(NamedTuple):
     content: bytes
     # Additional base names (without extension) the avatar should also be saved as
     extra_names: List[str]
+    # True for an image the source generated because the user uploaded none
+    # (Nextcloud's initials avatar, authentik's default picture). It is still
+    # stored for other consumers of the avatar folder, but never shown as the
+    # user's profile photo.
+    is_placeholder: bool = False
+
+
+# authentik's own stand-in picture for users without an avatar
+AUTHENTIK_DEFAULT_AVATAR_MARKER = "user_default"
 
 
 class AvatarFetcher:
@@ -90,11 +112,36 @@ class AvatarFetcher:
         Usernames containing path separators never resolve, so the lookup
         cannot leave the avatar folder.
         """
-        if not username or "/" in username or "\\" in username or ".." in username:
+        if not self._safe_name(username) or self.is_placeholder(username):
             return None
-        folder = Path(settings.avatar_folder or self.config.avatar_folder)
-        path = folder / f"{username}.jpg"
+        path = self._folder() / f"{username}.jpg"
         return path if path.is_file() else None
+
+    @staticmethod
+    def _safe_name(username: str) -> bool:
+        return bool(username) and not any(c in username for c in ("/", "\\", ".."))
+
+    def _folder(self) -> Path:
+        return Path(settings.avatar_folder or self.config.avatar_folder)
+
+    def _placeholder_marker(self, username: str) -> Path:
+        """Sidecar file recording that the stored image is only a placeholder."""
+        return self._folder() / "originals" / f"{username}.placeholder"
+
+    def is_placeholder(self, username: str) -> bool:
+        """Whether the worker found only a generated placeholder for the user."""
+        return self._safe_name(username) and self._placeholder_marker(username).exists()
+
+    def _mark_placeholder(self, username: str, placeholder: bool) -> None:
+        marker = self._placeholder_marker(username)
+        try:
+            if placeholder:
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.touch()
+            else:
+                marker.unlink(missing_ok=True)
+        except OSError as e:
+            logger.warning("Could not update avatar marker for %s: %s", username, e)
 
     def fetch_images(self, nc_users: NCUserList):
         logger.debug("Fetching missing avatar images")
@@ -115,6 +162,10 @@ class AvatarFetcher:
                 "No avatar found for user %s in any configured source", username
             )
             return
+
+        # Recorded before the unchanged-check below, so files stored before
+        # placeholders were detected get their marker on the next run too.
+        self._mark_placeholder(username, result.is_placeholder)
 
         # Compare with the previously stored original to avoid
         # needless JPEG re-encoding (which degrades quality over time)
@@ -206,13 +257,24 @@ class AvatarFetcher:
             return False
 
     def _fetch_raw_avatar(self, username: str) -> Optional[AvatarResult]:
-        """Try each configured avatar source in order and return the first successful result."""
+        """Try each configured avatar source in order.
+
+        The first real photo wins. A generated placeholder does not end the
+        search (Nextcloud hands one out for everybody, so it would otherwise
+        hide a photo in authentik) and is returned only when no source has a
+        real one.
+        """
+        placeholder: Optional[AvatarResult] = None
         for source in self.config.avatar_sources:
             result = self._fetch_from_source(source, username)
-            if result is not None:
-                logger.debug("Fetched avatar for %s from source '%s'", username, source)
-                return result
-        return None
+            if result is None:
+                continue
+            if result.is_placeholder:
+                placeholder = placeholder or result
+                continue
+            logger.debug("Fetched avatar for %s from source '%s'", username, source)
+            return result
+        return placeholder
 
     def _fetch_from_source(self, source: str, username: str) -> Optional[AvatarResult]:
         """Dispatch avatar fetching to the appropriate provider method."""
@@ -253,10 +315,13 @@ class AvatarFetcher:
                 )
                 return None
 
-            return (
-                AvatarResult(content=response.content, extra_names=[])
-                if response.content
-                else None
+            if not response.content:
+                return None
+            # Nextcloud generates an initials avatar for users who uploaded
+            # none and says so in this header ("0" = generated).
+            generated = response.headers.get("X-NC-IsCustomAvatar") == "0"
+            return AvatarResult(
+                content=response.content, extra_names=[], is_placeholder=generated
             )
         except Exception as e:
             logger.warning(
@@ -364,7 +429,11 @@ class AvatarFetcher:
             if authentik_username and authentik_username != username:
                 extra_names.append(authentik_username)
 
-            return AvatarResult(content=image_content, extra_names=extra_names)
+            return AvatarResult(
+                content=image_content,
+                extra_names=extra_names,
+                is_placeholder=AUTHENTIK_DEFAULT_AVATAR_MARKER in avatar_url,
+            )
         except Exception as e:
             logger.warning(
                 "Failed to fetch avatar from authentik for uid %s: %s", username, e

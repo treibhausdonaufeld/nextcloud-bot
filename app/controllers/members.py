@@ -19,7 +19,7 @@ from app.i18n import activate, template_context
 from app.models import Group, GroupRole, MemberLeave, NCUserList
 from app.models.base import format_date
 from app.models.group_role import ROLE_FIELDS, ROLES
-from app.services.avatar_fetcher import AvatarFetcher, to_jpeg
+from app.services.avatar_fetcher import AvatarFetcher, to_jpeg, to_thumbnail
 from app.services.config import AvatarConfig, bot_config
 from app.services.rooms import floor_for_top, floor_label, room_key, top_sort_key
 from app.settings import _
@@ -177,6 +177,7 @@ def member_rows(
                 "roles": roles,
                 "top": top,
                 "top_display": f"Top {top}" if top else "",
+                "avatar": avatar_thumb_uri(username) if user else None,
             }
             | leave_fields(leaves.get(username))
         )
@@ -348,7 +349,7 @@ def member_detail(request: Request, username: str) -> Template:
             email=(getattr(user, "email", "") if user else "") or "",
             authentik_groups=(getattr(user, "authentik_groups", []) if user else [])
             or [],
-            avatar=avatar_data_uri(username) if user else "",
+            avatar=avatar_data_uri(username) if user else None,
             current_roles=current,
             past_roles=past,
             current_leave=current_leave,
@@ -398,7 +399,8 @@ def _avatar_jpeg(username: str) -> bytes | None:
         except Exception as e:
             logger.warning("Stored avatar of %s is unreadable: %s", username, e)
 
-    if "nextcloud" not in config.avatar_sources:
+    if fetcher.is_placeholder(username):
+        # The worker already found nothing but a generated stand-in.
         return None
     return _live_avatar(fetcher, username)
 
@@ -418,21 +420,29 @@ def _live_avatar(fetcher: AvatarFetcher, username: str) -> bytes | None:
         cached = _live_avatars.get(username)
     if cached is not None and cached[0] > now:
         return cached[1]
-    result = fetcher._fetch_from_nextcloud(username)
+    result = fetcher._fetch_raw_avatar(username)
     content: bytes | None = None
-    if result is not None:
+    if result is not None and not result.is_placeholder:
         try:
             content = to_jpeg(result.content)
         except Exception as e:
-            logger.warning("Nextcloud avatar of %s is unreadable: %s", username, e)
+            logger.warning("Fetched avatar of %s is unreadable: %s", username, e)
     ttl = _LIVE_AVATAR_TTL if content else _LIVE_MISS_TTL
     with _live_lock:
         _live_avatars[username] = (now + ttl, content)
     return content
 
 
-def avatar_data_uri(username: str) -> str:
-    """The profile photo as a `data:` URI for the member dialog, or "".
+def _data_uri(content: bytes) -> str:
+    return "data:image/jpeg;base64," + base64.b64encode(content).decode("ascii")
+
+
+def avatar_data_uri(username: str) -> str | None:
+    """The profile photo as a `data:` URI for the member dialog, or None.
+
+    None (no image at all, not a placeholder) for users without a Nextcloud
+    account, without an uploaded photo (Nextcloud's generated initials do not
+    count) or whose photo could not be loaded.
 
     Embedding the photo in the dialog's own htmx response means the browser
     needs no second request for it — a separate image request can be
@@ -441,9 +451,46 @@ def avatar_data_uri(username: str) -> str:
     gets through.
     """
     content = _avatar_jpeg(username)
-    if not content:
-        return ""
-    return "data:image/jpeg;base64," + base64.b64encode(content).decode("ascii")
+    return _data_uri(content) if content else None
+
+
+# Thumbnails for the member list, keyed by username and remembered together
+# with the source file's mtime so a refreshed photo is picked up.
+_thumbs: dict[str, tuple[float, str | None]] = {}
+_thumbs_lock = threading.Lock()
+
+
+def avatar_thumb_uri(username: str) -> str | None:
+    """A tiny round-croppable thumbnail as `data:` URI for the member list.
+
+    Only uses what is already at hand — the worker's stored file or a photo
+    the dialog fetched live earlier — so rendering the list never waits for
+    Nextcloud. None when the user has no real photo.
+    """
+    fetcher = AvatarFetcher(_avatar_config())
+    stored = fetcher.stored_avatar(username)
+    if stored is None:
+        with _live_lock:
+            cached = _live_avatars.get(username)
+        content = cached[1] if cached and cached[0] > time.monotonic() else None
+        return _data_uri(to_thumbnail(content)) if content else None
+
+    try:
+        mtime = stored.stat().st_mtime
+    except OSError:
+        return None
+    with _thumbs_lock:
+        cached_thumb = _thumbs.get(username)
+    if cached_thumb is not None and cached_thumb[0] == mtime:
+        return cached_thumb[1]
+    try:
+        uri: str | None = _data_uri(to_thumbnail(stored.read_bytes()))
+    except Exception as e:
+        logger.warning("Could not build avatar thumbnail for %s: %s", username, e)
+        uri = None
+    with _thumbs_lock:
+        _thumbs[username] = (mtime, uri)
+    return uri
 
 
 @get("/members/avatar/{username}")

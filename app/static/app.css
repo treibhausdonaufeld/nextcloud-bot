@@ -1809,3 +1809,14 @@ mark {
   object-fit: cover;
   object-position: center;
 }
+
+/* Tiny round profile photo before the name in the /members list, as tall as
+   the name's text */
+.member-avatar-tiny {
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: -0.125em;
+  margin-right: 0.35em;
+}
