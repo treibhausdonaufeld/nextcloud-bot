@@ -217,6 +217,56 @@ class TestMemberRows:
         assert rows[0]["active"] is True
 
 
+class TestMembershipFilter:
+    @pytest.fixture(autouse=True)
+    def member_group(self):
+        with (
+            patch.object(settings.auth, "member_group_name", "Mitglieder"),
+            patch.object(settings.auth, "authentik_base_url", "https://auth.test"),
+        ):
+            yield
+
+    def test_members_only_is_the_default(self):
+        rows = members_controller.member_rows()
+
+        assert [row["username"] for row in rows] == ["alice"]
+        assert rows[0]["is_member"] is True
+
+    def test_no_lists_the_active_users_outside_the_member_group(self):
+        rows = members_controller.member_rows(member_filter="no")
+
+        # carol is disabled, so she is not listed at all
+        assert [row["username"] for row in rows] == ["bob"]
+        assert rows[0]["is_member"] is False
+        assert rows[0]["active"] is True
+
+    def test_all_lists_members_and_non_members(self):
+        rows = members_controller.member_rows(member_filter="all")
+
+        assert [row["username"] for row in rows] == ["alice", "bob"]
+
+
+class TestFloorFilter:
+    def test_keeps_only_residents_of_tops_on_that_floor(self, users):
+        users["alice"].top = "33"
+        users["bob"].top = "7"
+
+        with patch(
+            "app.services.rooms.bot_config", Mock(floor_config={1: ["7"], 3: ["33"]})
+        ):
+            rows = members_controller.member_rows(floor_filter="3")
+            tops = members_controller.available_tops("1")
+
+        assert [row["username"] for row in rows] == ["alice"]
+        assert tops == ["7"]
+
+    def test_users_without_a_top_are_on_no_floor(self, users):
+        with patch("app.services.rooms.bot_config", Mock(floor_config={1: ["7"]})):
+            rows = members_controller.member_rows(floor_filter="1")
+
+        assert rows == []
+
+
 class TestTopInTheOverview:
     def test_rows_carry_the_members_top(self, users):
         users["alice"].top = "33"

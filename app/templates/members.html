@@ -18,6 +18,13 @@
       <button type="submit">{{ _("Search") }}</button>
     </div>
     <div class="toolbar-filters">
+      {% if member_filter_enabled %}
+        <select name="member" aria-label="{{ _('Membership') }}" onchange="this.form.submit()">
+          <option value="yes" {% if selected_member == "yes" %}selected{% endif %}>{{ _("Members only") }}</option>
+          <option value="no" {% if selected_member == "no" %}selected{% endif %}>{{ _("Non-members only") }}</option>
+          <option value="all" {% if selected_member == "all" %}selected{% endif %}>{{ _("Members and non-members") }}</option>
+        </select>
+      {% endif %}
       <select name="role" aria-label="{{ _('Role') }}" onchange="this.form.submit()">
         <option value="">{{ _("All roles") }}</option>
         {% for option in role_options %}
@@ -30,6 +37,14 @@
           <option value="{{ name }}" {% if name == selected_group %}selected{% endif %}>{{ name }}</option>
         {% endfor %}
       </select>
+      {% if floors %}
+        <select name="floor" aria-label="{{ _('Floor') }}" onchange="this.form.submit()">
+          <option value="">{{ _("All floors") }}</option>
+          {% for floor in floors %}
+            <option value="{{ floor }}" {% if floor | string == selected_floor %}selected{% endif %}>{{ floor_labels[floor] }}</option>
+          {% endfor %}
+        </select>
+      {% endif %}
       <select name="top" aria-label="{{ _('Top') }}" onchange="this.form.submit()">
         <option value="">{{ _("All tops") }}</option>
         {% for top in tops %}
@@ -63,6 +78,9 @@
                   hx-target="#detail"
                 >{{ member.displayname }}</a>
                 {%- if member.top_display %} <span class="member-top">({{ member.top_display }})</span>{% endif %}
+                {% if member.active and not member.is_member and member_filter_enabled %}
+                  <span class="member-inactive" title="{{ _('Not in the authentik member group') }}">{{ _("no member") }}</span>
+                {% endif %}
                 {% if not member.active %}
                   <span class="member-inactive" title="{{ _('No longer an active Nextcloud user') }}">{{ _("inactive") }}</span>
                 {% endif %}

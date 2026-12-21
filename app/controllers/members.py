@@ -102,12 +102,32 @@ def leave_fields(leave: MemberLeave | None) -> dict:
     }
 
 
-def available_tops() -> list[str]:
-    """Top numbers of the current members, in numeric order."""
+# Values of the "member" filter on /members: members of the configured
+# authentik group(s) only (the default), everybody else, or both.
+MEMBERSHIP_FILTERS = ("yes", "no", "all")
+
+
+def available_tops(floor: str = "") -> list[str]:
+    """Top numbers of the active users, in numeric order.
+
+    With a floor selected only the Tops on that floor are offered.
+    """
     tops = {
-        user.top for user in NCUserList().get_member_users() if getattr(user, "top", "")
+        user.top
+        for user in NCUserList().get_enabled_users()
+        if getattr(user, "top", "")
+        and (not floor or str(floor_for_top(user.top)) == floor)
     }
     return sorted(tops, key=top_sort_key)
+
+
+def available_floors() -> list[int]:
+    """The floors configured in `floor_config`, lowest first."""
+    try:
+        floors = bot_config.floor_config or {}
+    except Exception:  # the bot config page may be unreachable
+        return []
+    return sorted(floors)
 
 
 def member_rows(
@@ -115,6 +135,8 @@ def member_rows(
     group_filter: str = "",
     top_filter: str = "",
     query: str = "",
+    member_filter: str = "yes",
+    floor_filter: str = "",
 ) -> list[dict]:
     """One row per member: their current roles and how much history they have.
 
@@ -123,6 +145,11 @@ def member_rows(
     members. Who counts as a member comes from the configured authentik group
     (`AUTH__MEMBER_GROUP_NAME`); without that restriction the list falls back
     to every enabled user plus anyone who appears in the role history.
+
+    `member_filter` ("yes"/"no"/"all") picks members of that authentik group,
+    the other active users (e.g. minors) or both; it only applies while the
+    member filter itself is in effect. `floor_filter` keeps the residents of
+    the Tops on one `floor_config` floor.
     """
     user_list = NCUserList()
     # Retired groups keep their last membership, but nobody holds a role in a
@@ -141,9 +168,15 @@ def member_rows(
             _decorate(assignment, starts.get(key))
         )
 
+    enabled = {u.username for u in user_list.get_enabled_users()}
     members = {u.username for u in user_list.get_member_users()}
     if user_list.member_filter_enabled():
-        usernames = members
+        if member_filter == "no":
+            usernames = enabled - members
+        elif member_filter == "all":
+            usernames = enabled
+        else:
+            usernames = members
     else:
         # Former members keep showing up as long as they appear in the history.
         usernames = members | set(current_by_user) | {r.username for r in history}
@@ -164,6 +197,8 @@ def member_rows(
         top = (getattr(user, "top", "") if user else "") or ""
         if top_filter and room_key(top) != room_key(top_filter):
             continue
+        if floor_filter and str(floor_for_top(top)) != floor_filter:
+            continue
 
         displayname = (user.displayname if user else "") or username
         if query and query.lower() not in displayname.lower():
@@ -173,7 +208,8 @@ def member_rows(
             {
                 "username": username,
                 "displayname": displayname,
-                "active": username in members,
+                "active": username in enabled,
+                "is_member": username in members,
                 "roles": roles,
                 "top": top,
                 "top_display": f"Top {top}" if top else "",
@@ -294,6 +330,8 @@ def members_page(
     group: str = "",
     top: str = "",
     q: str = "",
+    member: str = "yes",
+    floor: str = "",
 ) -> Template:
     # Role labels are translated while collecting the rows, so the request
     # language has to be active before that (template_context activates it
@@ -303,12 +341,23 @@ def members_page(
     if role not in ROLES:
         role = ""
 
+    if member not in MEMBERSHIP_FILTERS:
+        member = "yes"
+    floors = available_floors()
+    if floor not in {str(f) for f in floors}:
+        floor = ""
+
     rows = member_rows(
-        role_filter=role, group_filter=group, top_filter=top, query=q.strip()
+        role_filter=role,
+        group_filter=group,
+        top_filter=top,
+        query=q.strip(),
+        member_filter=member,
+        floor_filter=floor,
     )
     # The filter works on current roles, so only existing groups are offered.
     group_names = sorted({g.name for g in Group.active_cached()})
-    tops = available_tops()
+    tops = available_tops(floor)
 
     return Template(
         name="members.html",
@@ -318,6 +367,11 @@ def members_page(
             group_names=group_names,
             role_options=role_options(),
             tops=tops,
+            floors=floors,
+            floor_labels={f: floor_label(f) for f in floors},
+            member_filter_enabled=NCUserList().member_filter_enabled(),
+            selected_member=member,
+            selected_floor=floor,
             selected_role=role,
             selected_group=group,
             selected_top=top,

@@ -101,7 +101,10 @@ Incomplete profiles are tolerated: a freshly created account whose `email`
 single failing user is logged and skipped instead of aborting the whole
 iteration (which would also skip the authentik sync and page parsing).
 `/members` shows the Top behind the name ("Alice Muster (Top 10)", plain text)
-and a Top filter, and the member dialog shows the
+and filters by Top, by floor (`?floor=`, the Tops of that `floor_config` floor)
+and by membership (`?member=yes|no|all`, default `yes`: the authentik member
+group, everybody else active such as minors, or both; shown only while the
+member filter is in effect, non-members get a "kein Mitglied" tag), and the member dialog shows the
 Top, its configured floor, the contact details (full address, phone as a
 `tel:` link, email as a `mailto:` link) and the person's authentik groups.
 The member dialog also shows the profile photo, embedded in the dialog's own
