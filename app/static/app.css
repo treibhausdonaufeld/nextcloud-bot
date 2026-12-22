@@ -630,44 +630,41 @@ mark {
   margin-bottom: 0;
 }
 
-.decision-card details summary {
-  font-size: 0.9rem;
-  color: var(--pico-primary);
-  list-style: none;
-  cursor: pointer;
-}
-
-.decision-card details summary::-webkit-details-marker {
-  display: none;
-}
-
-.decision-preview {
-  color: var(--pico-color);
-}
-
-/* The preview stands in for the full text while collapsed; hide it once the
-   full text is revealed below to avoid showing the opening lines twice. */
-.decision-card details[open] summary .decision-preview {
-  display: none;
-}
-
-.decision-toggle {
-  display: inline-block;
-  margin-top: 0.35rem;
+/* The summary is only the toggle link; Pico's chevron and the extra margin it
+   adds while open are dropped so expanding does not shift anything. */
+.decision-card details > summary.decision-toggle {
+  width: fit-content;
+  margin-bottom: 0;
   font-size: 0.85rem;
+  line-height: 1.5;
   color: var(--pico-primary);
 }
 
-.decision-toggle .toggle-less {
+.decision-card details > summary.decision-toggle::after {
   display: none;
 }
 
-.decision-card details[open] summary .decision-toggle .toggle-more {
+/* The preview stands in for the full text while collapsed. */
+.decision-full,
+.decision-card:has(details[open]) .decision-preview,
+.decision-toggle .toggle-less,
+.decision-card details[open] .toggle-more {
   display: none;
 }
 
-.decision-card details[open] summary .decision-toggle .toggle-less {
+.decision-card:has(details[open]) .decision-full {
+  display: block;
+}
+
+.decision-card details[open] .toggle-less {
   display: inline;
+}
+
+/* Agenda heading the decision was made under, always visible below the date. */
+.decision-card .decision-context {
+  margin-bottom: 0.6rem;
+  color: var(--pico-muted-color);
+  font-size: 0.9rem;
 }
 
 .decision-card .markdown-body {
