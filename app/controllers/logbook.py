@@ -128,7 +128,7 @@ def logbook_context(
         d_page = decision.page
         preview_text, is_truncated = make_preview(decision.text)
         has_objections = bool((decision.objections or "").strip())
-        has_more = is_truncated or bool(decision.context) or has_objections
+        has_more = is_truncated or has_objections
         cards.append(
             {
                 "decision": decision,
@@ -136,8 +136,11 @@ def logbook_context(
                 or _("No Title"),
                 "preview_html": render_markdown(preview_text),
                 "text_html": render_markdown(decision.text),
-                "context_html": render_markdown(decision.context),
+                # A single agenda heading: plain text, because markdown would
+                # turn a numbered one ("3. Garten") into a list.
+                "context": strip_markdown(strip_mentions(decision.context)),
                 "objections_html": render_markdown(decision.objections),
+                "is_truncated": is_truncated,
                 "has_more": has_more,
                 "has_objections": has_objections,
                 # Protocols known to the bot database open in the in-app
