@@ -30,7 +30,12 @@ def _page(decision: Decision) -> str:
 
 def test_context_is_always_visible_between_date_and_text():
     html = _page(
-        Decision(title="T", text="Beschlusstext", date="2026-01-02", context="3. **Kontext1**")
+        Decision(
+            title="T",
+            text="Beschlusstext",
+            date="2026-01-02",
+            context="3. **Kontext1**",
+        )
     )
     assert "3. Kontext1" in html
     assert html.index("2026-01-02") < html.index("Kontext1")
