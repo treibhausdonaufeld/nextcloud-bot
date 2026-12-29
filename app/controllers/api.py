@@ -90,6 +90,9 @@ def api_rooms(request: Request, kind: str = "all") -> JSONResponse:
     return JSONResponse(rooms_payload(kind), headers={"Cache-Control": "no-store"})
 
 
+# Pass a copy (`dict(NO_STORE)`) to every response: the framework adds the
+# Content-Length to the dict it is given, so sharing this one would send the
+# length of an earlier response and break the connection.
 NO_STORE = {"Cache-Control": "no-store"}
 TRUE_VALUES = {"1", "true", "yes", "on"}
 FALSE_VALUES = {"", "0", "false", "no", "off"}
@@ -106,7 +109,7 @@ def _dashboard_auth_error(request: Request) -> JSONResponse | None:
         return JSONResponse(
             {"detail": "Dashboard API is not configured"},
             status_code=503,
-            headers=NO_STORE,
+            headers=dict(NO_STORE),
         )
     token = bearer_token(request.headers)
     if not (token_matches(token, settings.dashboard_api_token) or is_api_token(token)):
@@ -138,7 +141,7 @@ def _parse_flag(value: str) -> bool | None:
 
 
 def _bad_request(detail: str) -> JSONResponse:
-    return JSONResponse({"detail": detail}, status_code=400, headers=NO_STORE)
+    return JSONResponse({"detail": detail}, status_code=400, headers=dict(NO_STORE))
 
 
 @get(
@@ -166,7 +169,7 @@ def api_decisions(
         return _bad_request("active_only must be true or false")
     return JSONResponse(
         decisions_payload(limit=parsed_limit, group=group, active_only=flag),
-        headers=NO_STORE,
+        headers=dict(NO_STORE),
     )
 
 
@@ -195,7 +198,7 @@ def api_protocols(
         return _bad_request("include_future must be true or false")
     return JSONResponse(
         protocols_payload(limit=parsed_limit, group=group, include_future=flag),
-        headers=NO_STORE,
+        headers=dict(NO_STORE),
     )
 
 

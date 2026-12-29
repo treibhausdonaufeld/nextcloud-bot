@@ -372,6 +372,31 @@ class TestHandlers:
             member["username"] for member in json.loads(response.body)["members"]
         ] == ["dave"]
 
+    def test_dashboard_responses_do_not_share_their_content_length(self):
+        """Regression: a shared headers dict leaked the first response's length."""
+        request = request_with({"authorization": "Bearer token"})
+        with (
+            patch.object(api_controller.settings, "dashboard_api_token", "token"),
+            patch.object(
+                api_controller, "decisions_payload", return_value={"decisions": []}
+            ),
+            patch.object(
+                api_controller,
+                "protocols_payload",
+                return_value={"protocols": [{"title": "a longer body"}]},
+            ),
+        ):
+            responses = [
+                api_controller.api_decisions.fn(request),
+                api_controller.api_protocols.fn(request),
+                api_controller.api_decisions.fn(request, limit="invalid"),
+            ]
+
+        assert [r.status_code for r in responses] == [200, 200, 400]
+        for response in responses:
+            assert response.headers["content-length"] == str(len(response.body))
+        assert api_controller.NO_STORE == {"Cache-Control": "no-store"}
+
     def test_openapi_document_describes_the_member_filter(self):
         spec = json.loads(api_controller.api_openapi.fn(request_with()).body)
         parameters = spec["paths"]["/api/v1/members"]["get"]["parameters"]
